@@ -23,9 +23,9 @@ Description:
 
   Usage counts against the anniversary of your subscription, not the calendar
   month and not the billing period, and it is the same number a lookup is
-  gated on. It can lag a few seconds behind what you have just sent. With no
-  subscription it counts the free trial's lookups instead, and the trial ends
-  once rather than resetting.
+  gated on. It can lag a few seconds behind what you have just sent. On the
+  free plan it counts today's lookups with every field instead, which reset at
+  midnight UTC.
 
 Examples:
   $ %[1]s whoami
@@ -69,7 +69,7 @@ func cmdWhoami() error {
 			return fmt.Errorf("not authenticated; run `%s login`, or set INTERNETDATA_API_KEY", progBase)
 		}
 		fmt.Println("not authenticated")
-		fmt.Printf("\nLookups still work: Unlimited, the free plan, answers them with no daily cap.\n")
+		fmt.Printf("\nLookups still work: the free plan answers a number of them a day with no key.\n")
 		fmt.Printf("Run `%s login` to use a key, or `%s signup` to create an account.\n", progBase, progBase)
 		return nil
 	}
@@ -109,24 +109,16 @@ func cmdWhoami() error {
 	// and its key never is, which is why the key alone decides the free plan's lines.
 	fmt.Printf("\nplan         %s\n", acct.Plan.Name)
 	if acct.Plan.Key == freePlanKey {
-		// The free plan, Unlimited: every lookup is answered with no cap, and those of its trial with
-		// every field, the usage window from the org's first lookup and the quota bounding it. The trial
-		// ends once, at either bound, and never resets. Nothing refuses past it.
-		fmt.Printf("every field  %s of %s lookups\n",
+		// The free plan: every field on the quota's worth of lookups each UTC day, the usage window,
+		// and the basics past it. Nothing refuses past it.
+		fmt.Printf("every field  %s of %s lookups today\n",
 			humanCount(acct.Usage.Requests), humanCount(acct.Usage.Quota))
 		if acct.Usage.Quota > 0 {
 			fmt.Printf("             %s\n", usageBar(acct.Usage.Requests, acct.Usage.Quota))
 		}
-		switch {
-		case !acct.Usage.WindowEnd.After(time.Now()):
-			fmt.Printf("trial ended  %s\n", acct.Usage.WindowEnd.Format(time.RFC3339))
-		case acct.Usage.Quota > 0 && acct.Usage.Requests >= acct.Usage.Quota:
-			fmt.Printf("trial ended  its lookups are spent\n")
-		default:
-			fmt.Printf("until        %s (%s)\n",
-				acct.Usage.WindowEnd.Format(time.RFC3339), until(acct.Usage.WindowEnd))
-		}
-		fmt.Printf("past it      lookups answer with %s's fields\n", acct.Plan.Name)
+		fmt.Printf("past it      lookups answer with the basics until they reset\n")
+		fmt.Printf("resets       %s (%s)\n",
+			acct.Usage.WindowEnd.Format(time.RFC3339), until(acct.Usage.WindowEnd))
 		return nil
 	}
 	fmt.Printf("fields       %s tier\n", acct.Plan.Tier)
@@ -141,9 +133,9 @@ func cmdWhoami() error {
 		fmt.Printf("hard limit   none; requests above the quota are billed as overage\n")
 	} else {
 		// The quota while overage is off, the default, or the overage cap set in Billing: past
-		// either, a lookup is answered with Unlimited's fields and cap_reached, and not billed.
+		// either, a lookup is answered with the basics and cap_reached, and not billed.
 		fmt.Printf("hard limit   %s\n", humanCount(*acct.Usage.HardLimit))
-		fmt.Printf("past it      lookups answer with Unlimited's fields, unbilled, until usage resets\n")
+		fmt.Printf("past it      lookups answer with the basics, unbilled, until usage resets\n")
 	}
 	fmt.Printf("resets       %s (%s)\n",
 		acct.Usage.WindowEnd.Format(time.RFC3339), until(acct.Usage.WindowEnd))

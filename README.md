@@ -9,7 +9,7 @@ Look up what every InternetData database says about an IP address - where it is,
 
 ## Getting Started
 
-No account is needed to start: Unlimited, the free plan, answers any address with no cap, with a key or without one: where it is, the AS and company behind it, its abuse contact, and whether it is a Tor exit, a relay or anycast, one address per request. A paid plan answers all our data fields and looks addresses up in batches of up to 1,000, and a free account tries every field.
+No account is needed to start: without a key, the free plan answers a number of lookups a day, each saying where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request. A free account's key answers every field for each day's first lookups and those fields after them, and a paid plan answers all our data fields and looks addresses up in batches of up to 1,000.
 
 ### macOS
 
@@ -182,13 +182,10 @@ asn.domain                m247global.com
 asn.prefix                146.70.116.0/24
 asn.country               RO
 asn.rpki_status           not_found
-company.name              M247 LTD Vienna Infrastructure
-company.domain            m247.ro
-abuse.email               abuse@m247.ro
 hostname                  ""
 ```
 
-That is Unlimited's answer, without a key. A paid plan adds `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
+That is the free plan's answer, without a key. A paid plan, and a free key's first lookups each day, add the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
 
 Private, reserved and documentation addresses are answered locally without a request, so they cost nothing and work offline.
 
@@ -264,7 +261,7 @@ Output formats are `--pretty`, `--json`, `--jsonl`, `--csv` and `--yaml`. A CSV 
 
 ### Crawler verification
 
-`--user-agent` sends a visitor's User-Agent with every address, and on a paid plan or the trial each answer's `user_agent` names the agent, its kind, and whether this address bears it out: `verified`, `spoofed`, `unverifiable` or `not_bot`. So a request claiming to be Googlebot can be checked against the address it came from:
+`--user-agent` sends a visitor's User-Agent with every address, and on a paid plan or a free key's full answers each answer's `user_agent` names the agent, its kind, and whether this address bears it out: `verified`, `spoofed`, `unverifiable` or `not_bot`. So a request claiming to be Googlebot can be checked against the address it came from:
 
 ```console
 $ internetdata bulk 66.249.66.1 146.70.116.130 -f ip,user_agent --csv \
@@ -323,7 +320,7 @@ fields       max tier
 used         412,908 of 1,000,000
              [################                        ] 41.3%
 hard limit   1,000,000
-past it      lookups answer with Unlimited's fields, unbilled, until usage resets
+past it      lookups answer with the basics, unbilled, until usage resets
 resets       2026-10-04T07:00:00Z (in 20d)
 ```
 
@@ -403,9 +400,9 @@ How much you get back per lookup depends on the plan behind your key. See the [p
 
 **A field your plan does not include is missing from the answer, not `false`.** `is_vpn` absent means it is not in your plan; `is_vpn: false` means we checked and it is not a VPN. The readable output prints only what you were served; CSV writes an empty cell for absent and the literal `false` for false. `--show-absent` renders the lot.
 
-On a key with no paid plan, each answer carries `trial_expired`: `false` while the free trial lasts, `true` once it's spent and the answer is Unlimited's. `internetdata whoami` shows how far into it you are. A paid key's answers carry `cap_reached` instead, `true` once your organization's overage cap is reached and the answer is Unlimited's, which isn't billed.
+On a key with no paid plan, each answer carries `trial_expired`: `false` for each day's first lookups, which answer every field, and `true` once they're spent and the answer has the basics alone. `internetdata whoami` shows how many are left today. A paid key's answers carry `cap_reached` instead, `true` once your organization's overage cap is reached and the answer has the basics alone, which isn't billed.
 
-A lookup sent with `--user-agent` gets `user_agent` on a paid plan or the trial: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `trial_expired` and `cap_reached` stay last in an address's CSV. They're empty for a lookup sent without one.
+A lookup sent with `--user-agent` gets `user_agent` on a paid plan or a free key's full answers: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `trial_expired` and `cap_reached` stay last in an address's CSV. They're empty for a lookup sent without one.
 
 ## Caching
 

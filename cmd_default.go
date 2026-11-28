@@ -27,10 +27,11 @@ Description:
   Anything that could not be answered gets its error in the output, in place
   of an answer (on standard error with --csv), and the command then exits 1.
 
-  It works with no account at all: a lookup answers where the address is, its
-  AS, company and abuse contact, and whether it is a Tor exit, a relay or
-  anycast, with no daily cap. A paid plan answers every field
-  and looks addresses up in batches, and a new account can try every field.
+  It works with no account at all, for a number of lookups a day: each answers
+  where the address is, its AS and hostname, and whether it is a Tor exit, a
+  relay or anycast. A free account's key answers every field for each day's
+  first lookups and those after them, and a paid plan answers every field and
+  looks addresses up in batches.
 
 Examples:
   # One address, one AS, one domain.

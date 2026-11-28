@@ -52,16 +52,14 @@ func TestWhoamiNamesThePlanAsServed(t *testing.T) {
 		notWant string
 	}{
 		{
-			`{"key":"free","name":"Unlimited","tier":"free"}`,
-			[]string{"plan         Unlimited\n", "every field  37 of 100 lookups\n",
-				"past it      lookups answer with Unlimited's fields\n"},
+			`{"key":"free","name":"Free","tier":"free"}`,
+			[]string{"plan         Free\n", "every field  37 of 100 lookups today\n"},
 			"\nfields ",
 		},
 		{
 			`{"key":"free","name":"Open","tier":"free"}`,
-			[]string{"plan         Open\n", "every field  37 of 100 lookups\n",
-				"past it      lookups answer with Open's fields\n"},
-			"Unlimited",
+			[]string{"plan         Open\n", "every field  37 of 100 lookups today\n"},
+			"Free",
 		},
 		{
 			`{"key":"data","name":"Data Pro","tier":"max"}`,
@@ -85,21 +83,19 @@ func TestWhoamiNamesThePlanAsServed(t *testing.T) {
 	}
 }
 
-// A free key's trial ends once, at its window's end or once its lookups are spent, and never resets
-// (2026-11-24): whoami says until when it lasts, or that it ended, and what a lookup gets past it.
-func TestWhoamiSaysTheTrialEndsOnce(t *testing.T) {
-	for _, c := range []struct{ requests, end, want string }{
-		{"37", "2099-11-12T00:00:00Z", "\nuntil        2099-11-12T00:00:00Z (in "},
-		{"37", "1970-01-15T00:00:01Z", "\ntrial ended  1970-01-15T00:00:01Z\n"},
-		{"250000", "2099-11-12T00:00:00Z", "\ntrial ended  its lookups are spent\n"},
-	} {
+// A free key's lookups with every field are a day's, its usage window (2026-11-28): whoami says
+// what a lookup past them gets and when they reset, spent or not, and never names a trial.
+func TestWhoamiSaysWhenAFreeKeysDayResets(t *testing.T) {
+	for _, requests := range []string{"37", "100"} {
 		out := whoamiAgainst(t, `{"org_id":"f32191d0-ef02-450e-a505-eb5814c35cab",`+
 			`"apikey":{"id":"10c2b437-3aa2-4a63-bd17-8e7c8c7f0def","expires":null,"allowed_cidrs":[]},`+
-			`"plan":{"key":"free","name":"Unlimited","tier":"free"},"usage":{"requests":`+c.requests+
-			`,"quota":250000,"hard_limit":null,"window_start":"1970-01-01T00:00:01Z","window_end":"`+c.end+`"}}`)
-		past := "\npast it      lookups answer with Unlimited's fields\n"
-		if !strings.Contains(out, c.want) || !strings.Contains(out, past) || strings.Contains(out, "reset") {
-			t.Errorf("%s of 250,000 until %s: want %q and %q, and no reset:\n%s", c.requests, c.end, c.want, past, out)
+			`"plan":{"key":"free","name":"Free","tier":"free"},"usage":{"requests":`+requests+
+			`,"quota":100,"hard_limit":null,"window_start":"2099-11-11T00:00:00Z",`+
+			`"window_end":"2099-11-12T00:00:00Z"}}`)
+		want := "\npast it      lookups answer with the basics until they reset\n" +
+			"resets       2099-11-12T00:00:00Z (in "
+		if !strings.Contains(out, want) || strings.Contains(out, "trial") {
+			t.Errorf("%s of 100: want %q, and no trial:\n%s", requests, want, out)
 		}
 	}
 }
@@ -108,7 +104,7 @@ func TestWhoamiSaysTheTrialEndsOnce(t *testing.T) {
 // past it gets; with no limit, requests past the quota are billed as overage.
 func TestWhoamiSaysWhatHappensPastTheHardLimit(t *testing.T) {
 	for _, c := range []struct{ limit, want, notWant string }{
-		{"100", "hard limit   100\npast it      lookups answer with Unlimited's fields, unbilled, " +
+		{"100", "hard limit   100\npast it      lookups answer with the basics, unbilled, " +
 			"until usage resets\n", "billed as overage"},
 		{"null", "hard limit   none; requests above the quota are billed as overage\n", "past it"},
 	} {
