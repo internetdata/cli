@@ -19,7 +19,7 @@ import (
 	iputil "github.com/mslmio/libgo-iputil"
 	"github.com/spf13/pflag"
 
-	"github.com/internetdata/cli/lib"
+	"github.com/internetdata/cli/v2/lib"
 	internetdata "github.com/internetdata/sdk-go/v3"
 )
 

@@ -1,4 +1,4 @@
-module github.com/internetdata/cli
+module github.com/internetdata/cli/v2
 
 go 1.26.0
 

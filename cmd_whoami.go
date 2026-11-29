@@ -8,7 +8,7 @@ import (
 
 	internetdata "github.com/internetdata/sdk-go/v3"
 
-	"github.com/internetdata/cli/lib"
+	"github.com/internetdata/cli/v2/lib"
 )
 
 func printHelpWhoami() {

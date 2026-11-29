@@ -69,7 +69,7 @@ docker run --rm ghcr.io/internetdata/cli 146.70.116.130
 ### Using `go install`
 
 ```bash
-go install github.com/internetdata/cli@latest
+go install github.com/internetdata/cli/v2@latest
 ```
 
 The binary is named after the module, so rename it to `internetdata` if you want the examples below to read the same.

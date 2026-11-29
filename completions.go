@@ -3,7 +3,7 @@ package main
 import (
 	"slices"
 
-	"github.com/internetdata/cli/lib"
+	"github.com/internetdata/cli/v2/lib"
 	complete "github.com/mslmio/libgo-complete"
 	"github.com/mslmio/libgo-complete/predict"
 )

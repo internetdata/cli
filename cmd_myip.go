@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/internetdata/cli/lib"
+	"github.com/internetdata/cli/v2/lib"
 )
 
 func printHelpMyIP() {
