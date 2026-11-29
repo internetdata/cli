@@ -11,6 +11,23 @@ import (
 	internetdata "github.com/internetdata/sdk-go/v2"
 )
 
+// A spent allowance without a key is a spent keyless day, which `whoami` cannot show, since it
+// needs a key: the hint names signing up instead.
+func TestExplainSendsASpentKeylessCallerToSignUp(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("INTERNETDATA_API_KEY", "")
+	t.Setenv("INTERNETDATA_SESSION", "")
+	saved := gConfig
+	t.Cleanup(func() { gConfig = saved })
+	gConfig = NewConfig()
+
+	err := &internetdata.Error{Kind: internetdata.KindQuotaExceeded, Message: "used up", StatusCode: 429}
+	want := err.Error() + "\n`" + progBase + " signup` creates a free account and signs this machine in"
+	if got := explain(err).Error(); got != want {
+		t.Errorf("explain = %q, want %q", got, want)
+	}
+}
+
 // Both refusals are a 403, and each needs a different thing done next: a key
 // refused for its address is a valid key, which a license hint sends looking at
 // the wrong setting.

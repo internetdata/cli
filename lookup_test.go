@@ -757,6 +757,46 @@ func answerJSON(ip string) string {
 		`"relay":{},"tor":{}}`
 }
 
+// Past its address's day a lookup without a key is answered 429 with no Retry-After, which the SDK
+// never retries, and every lookup after it would be refused the same way, an AS's and a domain's
+// too, so none is sent: each carries the API's message, which names where to get a free key.
+func TestASpentKeylessDaySendsNoMoreLookups(t *testing.T) {
+	const spent = "lookups without an API key are used up for today; a free key answers on: " +
+		"https://app.internetdata.io/auth/signup"
+	var gets atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gets.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = fmt.Fprintf(w, `{"error": %q}`, spent)
+	}))
+	t.Cleanup(api.Close)
+	useAPI(t, api.URL, "")
+	savedWidth := fConcurrency
+	t.Cleanup(func() { fConcurrency = savedWidth })
+	fConcurrency = 1
+
+	args := []string{"9.2.0.1", "9.2.0.2", "9.2.0.3", "AS13335", "example.com"}
+	out, err := captureStdout(t, func() error {
+		return runLookup(t.Context(), args, lookupOpts{format: lib.FormatJSONL})
+	})
+	if err != errUnanswered {
+		t.Errorf("runLookup = %v, want errUnanswered", err)
+	}
+	if g := gets.Load(); g != 1 {
+		t.Errorf("sent %d lookup(s), want 1: none after the day was spent, and that one never retried", g)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	for _, line := range lines {
+		if !strings.Contains(line, "quota_exceeded (HTTP 429): "+spent) {
+			t.Errorf("wrote %s, want the API's message", line)
+		}
+	}
+	if len(lines) != len(args) {
+		t.Errorf("wrote %d line(s), want one for each of %d:\n%s", len(lines), len(args), out)
+	}
+}
+
 // The basics leave is_bot, the seven service flags, the AS's type, the company and
 // the abuse contact out, which sdk-go reads as false, "" and empty structs until its
 // next major: every lookup prints them absent, the one served from the cache too,

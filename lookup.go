@@ -14,6 +14,7 @@ import (
 	iputil "github.com/mslmio/libgo-iputil"
 
 	"github.com/internetdata/cli/lib"
+	internetdata "github.com/internetdata/sdk-go/v2"
 )
 
 // chunkSize is how many addresses are looked up per batch.
@@ -175,12 +176,17 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 	return nil
 }
 
-// lookupTarget answers one AS or domain.
+// lookupTarget answers one AS or domain, or carries the refusal of an allowance
+// an earlier lookup found spent.
 func lookupTarget(ctx context.Context, client *Client, t target) (any, error) {
 	if t.kind == lib.KindASN {
-		return client.api.LookupASN(ctx, t.asn)
+		return unlessSpent(client, func() (*internetdata.AsnLookupResponse, error) {
+			return client.api.LookupASN(ctx, t.asn)
+		})
 	}
-	return client.api.LookupDomain(ctx, t.key)
+	return unlessSpent(client, func() (*internetdata.DomainLookupResponse, error) {
+		return client.api.LookupDomain(ctx, t.key)
+	})
 }
 
 // checkArgs refuses an argument that is no address, range, CIDR, AS or domain
