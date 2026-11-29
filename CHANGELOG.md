@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Take sdk-go v3.0.0: a capped answer prints, then fails the command ([`1708bab`](https://github.com/internetdata/cli/commit/1708babbdb907d65a02cfab1c01495ac36d777b5))
+- Move the module path to /v2 ([`3f861b3`](https://github.com/internetdata/cli/commit/3f861b30c8ecc84176793d3e5099c4dc67de30f9))
+
 ## 1.11.2 - 2026-11-29
 
 ### Fixes
