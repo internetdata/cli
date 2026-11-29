@@ -262,8 +262,9 @@ func asTree(v any) (map[string]any, error) {
 }
 
 // Served is an answer with the members it left out although its Go type cannot
-// say so: sdk-go keeps is_bot, the seven service flags and asn.type a plain bool
-// and string until its next major, so on Unlimited they read false and "". Its
+// say so: sdk-go keeps is_bot, the seven service flags, asn.type, company and
+// abuse a plain bool, string or struct until its next major, so in the basics
+// they read false, "" and a struct of empty members. Its
 // JSON, which every format reads an answer through, leaves each of Unserved's
 // dotted paths out, so they print as absent, as any field the plan does not
 // include does.

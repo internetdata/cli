@@ -746,24 +746,27 @@ func answerFor(ip string) map[string]any {
 }
 
 // answerJSON is answerFor as the API serves it, and as the CLI writes it back:
-// since 2026-11-26 without is_bot, the seven service flags and the AS's type.
+// without is_bot, the seven service flags and the AS's type since 2026-11-26, and
+// without the company and the abuse contact since 2026-11-28.
 func answerJSON(ip string) string {
-	return `{"abuse":{"email":""},` +
-		`"asn":{"asn":0,"country":"","domain":"","name":"","prefix":"","rpki_status":""},` +
-		`"company":{"domain":"","name":""},"hostname":"","ip":"` + ip + `","is_anycast":false,` +
+	return `{"asn":{"asn":0,"country":"","domain":"","name":"","prefix":"","rpki_status":""},` +
+		`"hostname":"","ip":"` + ip + `","is_anycast":false,` +
 		`"is_bogon":false,"is_relay":false,"is_tor":false,` +
 		`"location":{"continent":"","continent_name":"","country":"","country_name":"","currency_code":"",` +
 		`"currency_name":"","currency_symbol":"","flag_emoji":"","flag_unicode":"","timezone":""},` +
 		`"relay":{},"tor":{}}`
 }
 
-// Unlimited's answer leaves is_bot, the seven service flags and the AS's type out,
-// which sdk-go reads as false and "" until its next major: every lookup prints them
-// absent, the one served from the cache too, and a paid answer's false stays false.
+// The basics leave is_bot, the seven service flags, the AS's type, the company and
+// the abuse contact out, which sdk-go reads as false, "" and empty structs until its
+// next major: every lookup prints them absent, the one served from the cache too,
+// and a paid answer's false and its company stay.
 func TestAFlagTheAnswerLeftOutIsAbsentNotFalse(t *testing.T) {
 	paid := answerFor("9.1.0.2")
 	paid["is_bot"] = false
 	paid["is_vpn"] = false
+	paid["company"] = map[string]any{"name": "Example", "domain": "example.com"}
+	paid["abuse"] = map[string]any{"email": "abuse@example.com"}
 	var requests atomic.Int32
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
@@ -791,8 +794,10 @@ func TestAFlagTheAnswerLeftOutIsAbsentNotFalse(t *testing.T) {
 		}
 		for _, line := range lines {
 			paidLine := strings.Contains(line, `"9.1.0.2"`)
-			if got := strings.Contains(line, `"is_bot":false`); got != paidLine {
-				t.Errorf("%s: is_bot false printed is %v, want %v:\n%s", run, got, paidLine, line)
+			for _, member := range []string{`"is_bot":false`, `"company":{`, `"abuse":{`} {
+				if got := strings.Contains(line, member); got != paidLine {
+					t.Errorf("%s: %s printed is %v, want %v:\n%s", run, member, got, paidLine, line)
+				}
 			}
 			for _, member := range []string{`"is_carrier"`, `"is_bittorrent"`, `"type"`} {
 				if strings.Contains(line, member) {

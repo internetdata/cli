@@ -40,8 +40,9 @@ describes and downloads the databases.
   key, and `--csv`'s `err: AS<n>: ...` on standard error, `AS<n>` however it
   was typed.
 - **A member the answer left out can read `false` or `""` in sdk-go v2**:
-  `is_bot`, the seven service flags and `asn.type`, which Unlimited leaves out
-  since 2026-11-26, keep a plain bool and string until v3. The SDK's one public
+  `is_bot`, the seven service flags and `asn.type`, which the basics leave out
+  since 2026-11-26, and `company` and `abuse` since 2026-11-28 (sdk-go v2.21.0),
+  keep a plain bool, string and struct until v3. The SDK's one public
   reader of what the wire left out is `middleware.MissingMembers`, here on the
   `heldMembers` condition, and it knows only on the Result it decoded, so
   `Answer.Unserved` is recorded at fetch time, the cache entry keeps it as `u`,

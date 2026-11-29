@@ -110,14 +110,14 @@ func (a Answer) Shown() lib.Served {
 	return lib.Served{Answer: a.Result, Unserved: a.Unserved}
 }
 
-// heldMembers names each member sdk-go keeps a plain bool or string until its
-// next major although Unlimited leaves it out, as a condition for
+// heldMembers names each member sdk-go keeps a plain bool, string or struct
+// until its next major although the basics leave it out, as a condition for
 // middleware.MissingMembers, the SDK's one public reader of what the wire left
 // out.
 var heldMembers = middleware.Conditions{{
 	"is_bot": true, "is_carrier": true, "is_satellite": true, "is_ssh": true,
 	"is_smtp": true, "is_web": true, "is_dns_resolver": true, "is_bittorrent": true,
-	"asn": middleware.BlockCondition{"type": "any"},
+	"asn": middleware.BlockCondition{"type": "any"}, "company": true, "abuse": true,
 }}
 
 // unservedIn names the members of heldMembers r's answer left out. The SDK
