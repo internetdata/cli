@@ -76,25 +76,27 @@ describes and downloads the databases.
   `app-E.internetdata.io`, and an `api`-labeled host keeps the sibling shape.
   `cmd_signup_test.go` pins it.
 
-## Channel state (2026-11-28, v1.11.1)
+## Channel state (2026-11-29, v1.11.2)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `1.11.1` and `latest`) and apt were each verified serving
-1.11.1, and `go install` resolves it. The image carries OCI labels for the site,
+anonymous pull, `1.11.2` and `latest`) and apt were each verified serving
+1.11.2, and `go install` resolves it. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 1.11.1 that way. Its index lists all 37
-versions, 1.0.0 to 1.11.1. The tap's formula names 1.11.1 with the release's own
+`signed-by`; a fresh bookworm installed 1.11.2 that way. Its index lists all 38
+versions, 1.0.0 to 1.11.2. The tap's formula names 1.11.2 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
 stages only `Formula/`. Chocolatey approved every version through 1.11.1, with
-no human since 1.3.0, as a trusted package. winget took its first version, 1.4.7
-as `InternetData.CLI`, on 2026-11-03 (microsoft/winget-pkgs#441588), and every
-later one is the release's `winget` job, which must go green. The job copies the
-last version's locale `Description` forward, so 1.5.0's was rewritten on its
-PR's branch for the lookups. Every version through 1.11.1 merged but 1.8.3,
-closed as superseded. A `URL-Validation-Error` from a GitHub 503 (1.11.1's
-#491015) clears with an empty commit on the PR's branch, which re-runs
+no human since 1.3.0, as a trusted package; 1.11.2 went into moderation on
+2026-11-29. winget took its first version, 1.4.7 as `InternetData.CLI`, on
+2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
+`winget` job, which must go green. The job copies the last merged version's
+locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
+on the PR's branch until one carrying it merges (1.5.0's for the lookups,
+1.11.2's #492259 for the free plan's day). Every version through 1.11.1 merged
+but 1.8.3, closed as superseded. A `URL-Validation-Error` from a GitHub 503
+(1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
