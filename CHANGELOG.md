@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.11.2 - 2026-11-29
+
+### Fixes
+
+- Take sdk-go v2.21.0, which reads an answer without the company or abuse contact ([`00c5f7d`](https://github.com/internetdata/cli/commit/00c5f7db3d124a99c84078d8a753ed4edf89c208))
+- Send no more lookups once a keyless day is spent ([`58c8f8d`](https://github.com/internetdata/cli/commit/58c8f8dde68b61b757b215ffac984b014bf4c24c))
+- Help and README: a free key's full answers are each day's ([`37df58b`](https://github.com/internetdata/cli/commit/37df58bd5e2d14eb6527af9252b3ab2bfd501c44))
+- whoami counts today's full lookups, and no text sells the company with no key ([`409aa4c`](https://github.com/internetdata/cli/commit/409aa4cafb83f044326ccf557c79a8c33c932553))
+- README: the free plan's answer carries no AS type ([`2e0630f`](https://github.com/internetdata/cli/commit/2e0630f8df9d9f66bed11fd2c2744698eb8cfdbe))
+- Take sdk-go v2.20.1 ([`bbb3e6c`](https://github.com/internetdata/cli/commit/bbb3e6c43f3bc40a8374677543249fc4b091b712))
+
 ## 1.11.1 - 2026-11-27
 
 ### Fixes
