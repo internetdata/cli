@@ -103,15 +103,15 @@ var Columns = []string{
 	"rwhois.id", "rwhois.name", "rwhois.country", "rwhois.source", "rwhois.domain", "rwhois.abuse_email",
 	"hosted_domains.total", "hosted_domains.domains",
 
-	// Only to a lookup that sent a visitor's agent, on a paid plan or the trial,
+	// Only to a lookup that sent a visitor's agent, on a paid plan or a full free answer,
 	// from 1.11.0: the agent it names, its kind, and whether the address bears it out.
 	"user_agent.agent", "user_agent.kind", "user_agent.verdict",
 
-	// On a free-plan key's answers alone: false for its trial's lookups with
-	// every field, true once they are spent and the answer is Unlimited's.
+	// On a free-plan key's answers alone: false for the day's lookups with every
+	// field, true once they are spent and the answer has the basics.
 	"trial_expired",
 	// On a paid key's answers alone: false while the answer has every field, true
-	// once its organization's overage cap is reached and the answer is Unlimited's.
+	// once its organization's overage cap is reached and the answer has the basics.
 	"cap_reached",
 }
 

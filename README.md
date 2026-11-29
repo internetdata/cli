@@ -324,7 +324,7 @@ past it      lookups answer with the basics, unbilled, until usage resets
 resets       2026-10-04T07:00:00Z (in 20d)
 ```
 
-With overage turned on in Billing, `hard limit` is your overage cap, or `none` with no cap, and lookups past the quota are billed as overage. Also spelled `entitlement`. Usage counts against the anniversary of your subscription, not the calendar month and not the billing period, and it is the same number a lookup is gated on. With no subscription, `whoami` shows the free trial instead: how many lookups it has answered with every field, and until when it lasts. It ends once rather than resetting, and `trial ended` says when it did.
+With overage turned on in Billing, `hard limit` is your overage cap, or `none` without one, and lookups past the quota are billed as overage. Also spelled `entitlement`. Usage counts against the anniversary of your subscription, not the calendar month and not the billing period, and it is the same number a lookup is gated on. On the free plan, `whoami` shows today's lookups with every field instead, out of how many each day gets, and when they reset.
 
 ### Databases
 
@@ -400,13 +400,13 @@ How much you get back per lookup depends on the plan behind your key. See the [p
 
 **A field your plan does not include is missing from the answer, not `false`.** `is_vpn` absent means it is not in your plan; `is_vpn: false` means we checked and it is not a VPN. The readable output prints only what you were served; CSV writes an empty cell for absent and the literal `false` for false. `--show-absent` renders the lot.
 
-On a key with no paid plan, each answer carries `trial_expired`: `false` for each day's first lookups, which answer every field, and `true` once they're spent and the answer has the basics alone. `internetdata whoami` shows how many are left today. A paid key's answers carry `cap_reached` instead, `true` once your organization's overage cap is reached and the answer has the basics alone, which isn't billed.
+On a free key, each answer carries `trial_expired`: `false` for each day's first lookups, which answer every field, and `true` once they're spent and the answer has the basics alone. `internetdata whoami` shows how many are left today. A paid key's answers carry `cap_reached` instead, `true` once your organization's overage cap is reached and the answer has the basics alone, which isn't billed.
 
 A lookup sent with `--user-agent` gets `user_agent` on a paid plan or a free key's full answers: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `trial_expired` and `cap_reached` stay last in an address's CSV. They're empty for a lookup sent without one.
 
 ## Caching
 
-Address answers are cached on disk, so looking the same address up twice costs one request rather than two. An AS or a domain is never cached, and neither is an answer with `trial_expired` or `cap_reached` set to `true`, so once you subscribe or your cap is raised the next lookup gets every field.
+Address answers are cached on disk, so looking the same address up twice costs one request rather than two. An AS or a domain is never cached, and neither is an answer with `trial_expired` or `cap_reached` set to `true`, so once the day's lookups with every field reset, you subscribe or your cap is raised, the next lookup gets every field.
 
 ```bash
 internetdata cache info
