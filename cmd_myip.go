@@ -56,9 +56,12 @@ func cmdMyIP() error {
 	}
 	defer client.Close()
 
-	result, err := client.api.MyIP(context.Background())
-	if err != nil {
+	result, err := basics(client.api.MyIP(context.Background()))
+	if result == nil {
 		return explain(err)
 	}
-	return writeOne(result.IP, Answer{Result: result, Unserved: unservedIn(result)}, opts)
+	if err := writeOne(result.IP, result, opts); err != nil {
+		return err
+	}
+	return explain(err)
 }

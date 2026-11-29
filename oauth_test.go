@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // The sign-in client is built on the API base URL and nothing else: the SDK

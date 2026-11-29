@@ -9,9 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/internetdata/cli/lib"
-	internetdata "github.com/internetdata/sdk-go/v2"
-	"github.com/internetdata/sdk-go/v2/middleware"
+	internetdata "github.com/internetdata/sdk-go/v3"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -100,37 +98,27 @@ func (c *Client) Close() {
 func (c *Client) HasKey() bool { return c.key != "" }
 
 // Answer is one address's lookup: the SDK's answer, or the error that stands in
-// for it, and the members the answer left out although its Go type cannot say
-// so (unservedIn).
+// for it. A capped answer has both: the basics, and the CappedError they came in.
 type Answer struct {
-	Result   *internetdata.Result
-	Unserved []string
-	Err      error
+	Result *internetdata.Result
+	Err    error
 }
 
-// Shown is what the writers print of a: its answer, less what it left out.
-func (a Answer) Shown() lib.Served {
-	return lib.Served{Answer: a.Result, Unserved: a.Unserved}
+// answerOf is a batch entry as the writers take it.
+func answerOf(entry internetdata.BatchResult) Answer {
+	r, err := basics(entry.Result, entry.Err)
+	return Answer{Result: r, Err: err}
 }
 
-// heldMembers names each member sdk-go keeps a plain bool, string or struct
-// until its next major although the basics leave it out, as a condition for
-// middleware.MissingMembers, the SDK's one public reader of what the wire left
-// out.
-var heldMembers = middleware.Conditions{{
-	"is_bot": true, "is_carrier": true, "is_satellite": true, "is_ssh": true,
-	"is_smtp": true, "is_web": true, "is_dns_resolver": true, "is_bittorrent": true,
-	"asn": middleware.BlockCondition{"type": "any"}, "company": true, "abuse": true,
-}}
-
-// unservedIn names the members of heldMembers r's answer left out. The SDK
-// knows only on the Result it decoded: one read back from the cache would name
-// none, so the cache stores them beside it.
-func unservedIn(r *internetdata.Result) []string {
-	if r == nil {
-		return nil
+// basics is a lookup's answer, or the basics a capped one carries in its error,
+// which is returned beside them: the CLI prints a capped answer as any other,
+// then fails the command.
+func basics[T any](r *T, err error) (*T, error) {
+	var capped *internetdata.CappedError[T]
+	if errors.As(err, &capped) {
+		return capped.Result, err
 	}
-	return middleware.MissingMembers(heldMembers, r)
+	return r, err
 }
 
 // LookupBatch classifies many addresses, serving what it can from cache and
@@ -185,12 +173,12 @@ func (c *Client) LookupBatch(
 		answers = c.lookupEach(ctx, miss, agent)
 	}
 	fresh := make(map[string]Answer, len(answers))
-	for ip, answer := range answers {
-		out[ip] = Answer{Result: answer.Result, Unserved: unservedIn(answer.Result), Err: answer.Err}
+	for ip, entry := range answers {
+		out[ip] = answerOf(entry)
 		// Errors are never cached: a 429 or a dropped connection is a fact
 		// about this moment, and caching it would make the next run report a
-		// failure that is no longer happening.
-		if answer.Err == nil && answer.Result != nil && !answer.Result.IsBogon {
+		// failure that is no longer happening. Nor is a capped answer (reduced).
+		if entry.Err == nil && entry.Result != nil && !entry.Result.IsBogon {
 			fresh[ip] = out[ip]
 		}
 	}
@@ -228,14 +216,17 @@ func (c *Client) lookupEach(
 }
 
 // unlessSpent is lookup's answer, or the refusal of an allowance an earlier
-// lookup found spent, without a request. A spent allowance it meets is recorded.
+// lookup found spent, without a request. A spent allowance it meets is recorded:
+// a 429, never a capped answer, which is a 200 with the basics, as every later
+// lookup's will be.
 func unlessSpent[T any](c *Client, lookup func() (*T, error)) (*T, error) {
 	if spent := c.spent.Load(); spent != nil {
 		return nil, spent
 	}
 	r, err := lookup()
 	var apiErr *internetdata.Error
-	if errors.As(err, &apiErr) && apiErr.Kind == internetdata.KindQuotaExceeded {
+	if errors.As(err, &apiErr) && apiErr.Kind == internetdata.KindQuotaExceeded &&
+		apiErr.StatusCode == http.StatusTooManyRequests {
 		c.spent.Store(apiErr)
 	}
 	return r, err

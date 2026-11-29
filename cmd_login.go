@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 	"github.com/spf13/pflag"
 	"golang.org/x/term"
 )

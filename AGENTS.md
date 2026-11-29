@@ -1,6 +1,6 @@
 # internetdata/cli/internetdata
 
-The official CLI, a presentation layer over `github.com/internetdata/sdk-go/v2`.
+The official CLI, a presentation layer over `github.com/internetdata/sdk-go/v3`.
 Public repo: `github.com/internetdata/cli`, with gitea as a second push URL.
 
 Structure: a flat dispatch in `main.go`, one `cmd_<name>.go` per command,
@@ -23,12 +23,13 @@ describes and downloads the databases.
   the kind with every answer. Each placement since was chosen, never
   inferred: 1.6.0 and 1.7.0 put fields before `trial_expired` (an address's
   `hosted_domains.domains` beside its total, an AS's `rank` to
-  `hosted_domains.domains` after `prefixes`); 1.8.0 appended `cap_reached`, so
-  the two plan-state flags end every kind's columns (`TestPlanStateComesLast`);
+  `hosted_domains.domains` after `prefixes`); 1.8.0 appended `cap_reached`, which
+  ends every kind's columns (`TestPlanStateComesLast`);
   1.9.0 (a domain's five members) and 1.10.0 (`is_bot` after `is_cdn`, `bot.*`
-  after `cdn.*`) took the answer's order, moving the columns after them. Ask
+  after `cdn.*`) took the answer's order, moving the columns after them; 2.0.0
+  dropped `trial_expired`, gone from the API, so `cap_reached` alone ends each. Ask
   again for the next field rather than place it by any of these. 1.11.0 put an
-  address's `user_agent.*` before `trial_expired`, moving the flags three right
+  address's `user_agent.*` before the plan-state flags, moving them three right
   (Uman's choice over appending; the answer only to `--user-agent`, sent with
   every address of a run and keying its cache entry: `entryKey`).
   `web.links` is the first object inside an object: `--field` takes it, and
@@ -39,15 +40,14 @@ describes and downloads the databases.
   An AS's error line names it by its number, `{"asn":15169,...}`, and its JSON
   key, and `--csv`'s `err: AS<n>: ...` on standard error, `AS<n>` however it
   was typed.
-- **A member the answer left out can read `false` or `""` in sdk-go v2**:
-  `is_bot`, the seven service flags and `asn.type`, which the basics leave out
-  since 2026-11-26, and `company` and `abuse` since 2026-11-28 (sdk-go v2.21.0),
-  keep a plain bool, string and struct until v3. The SDK's one public
-  reader of what the wire left out is `middleware.MissingMembers`, here on the
-  `heldMembers` condition, and it knows only on the Result it decoded, so
-  `Answer.Unserved` is recorded at fetch time, the cache entry keeps it as `u`,
-  and `lib.Served`'s JSON, which every format reads, leaves each out (1.11.1).
-  At v3, when they become pointers, all of it goes.
+- **A capped answer prints, then fails the command** (2.0.0, sdk-go v3): the SDK
+  returns an answer with `cap_reached` true as a `CappedError` holding it, and
+  `basics` takes the answer back out beside its error, so each writer prints it
+  and `runLookup` (and `myip`) return `quota_exceeded` once everything is
+  printed, exit 1. It is a 200, never a spent allowance's 429, so `unlessSpent`
+  keeps asking. Never cached (`reduced`). sdk-go v3 reads a member the answer
+  left out as nil, so 1.x's record of them (`u` in a cache entry) is gone, and an
+  entry still carrying one is a miss (`Cache.Get`).
 - **The AS whois record is a map in the SDK**, so its 39 columns come from the
   record the spec's paid example documents, and
   `TestASNWhoisColumnsAreTheDocumentedKeys` holds them to that answer's keys,

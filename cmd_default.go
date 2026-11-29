@@ -26,6 +26,8 @@ Description:
 
   Anything that could not be answered gets its error in the output, in place
   of an answer (on standard error with --csv), and the command then exits 1.
+  So does an answer with the basics alone, once your organization's lookups
+  with every field are used: it prints, then its error goes to standard error.
 
   It works with no account at all, for a number of lookups a day: each answers
   where the address is, its AS and hostname, and whether it is a Tor exit, a

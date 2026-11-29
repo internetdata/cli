@@ -3,7 +3,6 @@
 package lib
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -32,12 +31,11 @@ const (
 // the CSV contract. A caller's column indexes must not move because the API
 // grew a field, and a new field appearing silently at the end is far easier to
 // absorb than one appearing in the middle. The readable block lists each one
-// with its object's other fields all the same. Two exceptions were chosen:
-// 1.6.0 put hosted_domains.domains right after hosted_domains.total, moving
-// trial_expired one column right, and 1.10.0 put is_bot after is_cdn and bot
-// after cdn, the answer's order, moving every column after is_cdn. 1.11.0 put
-// user_agent after hosted_domains, so the plan-state flags stay last, moving
-// them three columns right.
+// with its object's other fields all the same. Exceptions were chosen: 1.6.0
+// put hosted_domains.domains right after hosted_domains.total, 1.10.0 put
+// is_bot after is_cdn and bot after cdn, the answer's order, moving every column
+// after is_cdn, and 1.11.0 put user_agent after hosted_domains, so the plan-state
+// flag stays last. 2.0.0 dropped trial_expired, which the API no longer serves.
 var Columns = []string{
 	"ip",
 	"is_bogon",
@@ -107,11 +105,8 @@ var Columns = []string{
 	// from 1.11.0: the agent it names, its kind, and whether the address bears it out.
 	"user_agent.agent", "user_agent.kind", "user_agent.verdict",
 
-	// On a free-plan key's answers alone: false for the day's lookups with every
-	// field, true once they are spent and the answer has the basics.
-	"trial_expired",
-	// On a paid key's answers alone: false while the answer has every field, true
-	// once its organization's overage cap is reached and the answer has the basics.
+	// On every answer to a key: false while it has every field, true once its
+	// organization's allowance is used and it has the basics.
 	"cap_reached",
 }
 
@@ -136,7 +131,7 @@ var Objects = []string{
 // same rule as Columns. The whois record is keyed as the API documents it, and
 // prefixes, upstreams, peers and downstreams are each one column holding the list.
 // An exception of the same kind was chosen: 1.7.0 put rank to hosted_domains.domains after
-// prefixes, moving trial_expired ten columns right.
+// prefixes.
 var ASNColumns = []string{
 	"asn", "name", "country", "registry", "allocated", "domain",
 	"type", "num_ips", "num_prefixes4", "num_prefixes6", "rpki_valid", "rpki_invalid", "rpki_not_found",
@@ -151,15 +146,14 @@ var ASNColumns = []string{
 	"prefixes",
 	"rank", "tier1", "num_upstreams", "upstreams", "num_peers", "peers", "num_downstreams", "downstreams",
 	"hosted_domains.total", "hosted_domains.domains",
-	"trial_expired", "cap_reached",
+	"cap_reached",
 }
 
 // DomainColumns is every field a domain's answer can carry, in CSV's order,
 // under the same rule as Columns. Each record type is one column holding its
 // list, as are the ranges, the hosting and each list of domains or hosts. One
 // exception was chosen: 1.9.0 put hosting to backlinks.domains in the answer's
-// order, moving the ranges and the disposable detail four columns right and
-// trial_expired fourteen.
+// order, moving the ranges and the disposable detail four columns right.
 var DomainColumns = []string{
 	"domain", "is_registered", "is_disposable", "has_a", "has_aaaa", "has_mx", "has_ns", "has_cname",
 	"dns.a", "dns.aaaa", "dns.mx", "dns.ns", "dns.cname",
@@ -170,12 +164,12 @@ var DomainColumns = []string{
 	"web.url", "web.title", "web.description", "web.last_seen", "web.links.total", "web.links.hosts",
 	"redirects.total", "redirects.domains",
 	"backlinks.total", "backlinks.domains",
-	"trial_expired", "cap_reached",
+	"cap_reached",
 }
 
 // schema is how one kind of answer is listed: its columns, the fields the
 // readable block lists first, in order, and then its objects, each by its own
-// fields. A top-level field neither names, as trial_expired, comes after them.
+// fields. A top-level field neither names, as cap_reached, comes after them.
 type schema struct {
 	columns []string
 	lead    []string
@@ -259,73 +253,6 @@ func asTree(v any) (map[string]any, error) {
 		return nil, err
 	}
 	return tree, nil
-}
-
-// Served is an answer with the members it left out although its Go type cannot
-// say so: sdk-go keeps is_bot, the seven service flags, asn.type, company and
-// abuse a plain bool, string or struct until its next major, so in the basics
-// they read false, "" and a struct of empty members. Its
-// JSON, which every format reads an answer through, leaves each of Unserved's
-// dotted paths out, so they print as absent, as any field the plan does not
-// include does.
-type Served struct {
-	Answer   any
-	Unserved []string
-}
-
-// MarshalJSON is Answer's JSON less each path in Unserved.
-func (s Served) MarshalJSON() ([]byte, error) {
-	raw, err := json.Marshal(s.Answer)
-	if err != nil {
-		return nil, err
-	}
-	for _, path := range s.Unserved {
-		if raw, err = without(raw, strings.Split(path, ".")); err != nil {
-			return nil, err
-		}
-	}
-	return raw, nil
-}
-
-// without is the JSON object raw less the member at path, every other member
-// kept in its place. Anything but an object, or one without that member, is raw.
-func without(raw json.RawMessage, path []string) (json.RawMessage, error) {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	if open, err := decoder.Token(); err != nil || open != json.Delim('{') {
-		return raw, nil
-	}
-	var out bytes.Buffer
-	out.WriteByte('{')
-	for decoder.More() {
-		key, err := decoder.Token()
-		if err != nil {
-			return nil, err
-		}
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return nil, err
-		}
-		if key == path[0] {
-			if len(path) == 1 {
-				continue
-			}
-			if value, err = without(value, path[1:]); err != nil {
-				return nil, err
-			}
-		}
-		if out.Len() > 1 {
-			out.WriteByte(',')
-		}
-		encoded, err := json.Marshal(key)
-		if err != nil {
-			return nil, err
-		}
-		out.Write(encoded)
-		out.WriteByte(':')
-		out.Write(value)
-	}
-	out.WriteByte('}')
-	return out.Bytes(), nil
 }
 
 // walk flattens nested objects into dotted keys.
@@ -450,7 +377,7 @@ func (r Record) listed(s schema, absent, agentSent bool) []string {
 			}
 		}
 	}
-	// A field no object holds, as trial_expired or an AS's hosted_domains, in the columns' order.
+	// A field no object holds, as cap_reached or an AS's hosted_domains, in the columns' order.
 	for _, col := range s.columns {
 		if obj, _, dotted := strings.Cut(col, "."); !dotted || !slices.Contains(s.objects, obj) {
 			emit(col)

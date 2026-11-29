@@ -14,7 +14,7 @@ import (
 	iputil "github.com/mslmio/libgo-iputil"
 
 	"github.com/internetdata/cli/lib"
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // chunkSize is how many addresses are looked up per batch.
@@ -76,6 +76,8 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 		writer     lib.Writer
 		flushed    bool
 		unanswered bool
+		// capped is the error of an answer with the basics, which fails the command once all is printed.
+		capped error
 	)
 
 	// Buffered until the shape is known, because the format depends on the
@@ -118,14 +120,17 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 			if !ok {
 				continue
 			}
-			if answer.Err != nil {
+			if answer.Result == nil {
 				unanswered = true
 				if err := writer.WriteError(lib.KindAddress, ip, answer.Err); err != nil {
 					return err
 				}
 				continue
 			}
-			if err := writer.Write(lib.KindAddress, ip, answer.Shown()); err != nil {
+			if answer.Err != nil {
+				capped = answer.Err
+			}
+			if err := writer.Write(lib.KindAddress, ip, answer.Result); err != nil {
 				return err
 			}
 		}
@@ -152,12 +157,15 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 			openWriter(len(targets) == 1 && !opts.forceBulk)
 		}
 		answer, err := lookupTarget(ctx, client, t)
-		if err != nil {
+		if answer == nil {
 			unanswered = true
 			if err := writer.WriteError(t.kind, t.key, err); err != nil {
 				return err
 			}
 			continue
+		}
+		if err != nil {
+			capped = err
 		}
 		if err := writer.Write(t.kind, t.key, answer); err != nil {
 			return err
@@ -170,6 +178,9 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 	if err := writer.Close(); err != nil {
 		return err
 	}
+	if capped != nil {
+		return explain(capped)
+	}
 	if unanswered {
 		return errUnanswered
 	}
@@ -177,16 +188,25 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 }
 
 // lookupTarget answers one AS or domain, or carries the refusal of an allowance
-// an earlier lookup found spent.
-func lookupTarget(ctx context.Context, client *Client, t target) (any, error) {
+// an earlier lookup found spent. A capped answer comes with its error, as basics
+// gives it; answer is nil only where there is none.
+func lookupTarget(ctx context.Context, client *Client, t target) (answer any, err error) {
 	if t.kind == lib.KindASN {
-		return unlessSpent(client, func() (*internetdata.AsnLookupResponse, error) {
+		r, err := basics(unlessSpent(client, func() (*internetdata.AsnLookupResponse, error) {
 			return client.api.LookupASN(ctx, t.asn)
-		})
+		}))
+		if r == nil {
+			return nil, err
+		}
+		return r, err
 	}
-	return unlessSpent(client, func() (*internetdata.DomainLookupResponse, error) {
+	r, err := basics(unlessSpent(client, func() (*internetdata.DomainLookupResponse, error) {
 		return client.api.LookupDomain(ctx, t.key)
-	})
+	}))
+	if r == nil {
+		return nil, err
+	}
+	return r, err
 }
 
 // checkArgs refuses an argument that is no address, range, CIDR, AS or domain
@@ -297,7 +317,7 @@ var errNothingFound = errors.New("no addresses found in the input; expected an I
 var errUnanswered = errors.New("not every address was answered")
 
 // writeOne renders one address's answer in the chosen format.
-func writeOne(ip string, answer Answer, opts lookupOpts) error {
+func writeOne(ip string, answer *internetdata.Result, opts lookupOpts) error {
 	format := opts.format
 	if format == "" {
 		format = lib.Format(gConfig.Format)
@@ -310,7 +330,7 @@ func writeOne(ip string, answer Answer, opts lookupOpts) error {
 		ShowAbsent: opts.showAbsent,
 		Color:      !color.NoColor,
 	})
-	if err := w.Write(lib.KindAddress, ip, answer.Shown()); err != nil {
+	if err := w.Write(lib.KindAddress, ip, answer); err != nil {
 		return err
 	}
 	return w.Close()

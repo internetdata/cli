@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 
 	"github.com/internetdata/cli/lib"
 )
@@ -110,13 +110,13 @@ func cmdWhoami() error {
 	fmt.Printf("\nplan         %s\n", acct.Plan.Name)
 	if acct.Plan.Key == freePlanKey {
 		// The free plan: every field on the quota's worth of lookups each UTC day, the usage window,
-		// and the basics past it. Nothing refuses past it.
+		// and the basics past it, which a lookup prints and then exits 1.
 		fmt.Printf("every field  %s of %s lookups today\n",
 			humanCount(acct.Usage.Requests), humanCount(acct.Usage.Quota))
 		if acct.Usage.Quota > 0 {
 			fmt.Printf("             %s\n", usageBar(acct.Usage.Requests, acct.Usage.Quota))
 		}
-		fmt.Printf("past it      lookups answer with the basics until they reset\n")
+		fmt.Printf("past it      lookups answer with the basics and exit 1 until they reset\n")
 		fmt.Printf("resets       %s (%s)\n",
 			acct.Usage.WindowEnd.Format(time.RFC3339), until(acct.Usage.WindowEnd))
 		return nil
@@ -133,9 +133,9 @@ func cmdWhoami() error {
 		fmt.Printf("hard limit   none; requests above the quota are billed as overage\n")
 	} else {
 		// The quota while overage is off, the default, or the overage cap set in Billing: past
-		// either, a lookup is answered with the basics and cap_reached, and not billed.
+		// either, a lookup is answered with the basics and cap_reached, not billed, and exits 1.
 		fmt.Printf("hard limit   %s\n", humanCount(*acct.Usage.HardLimit))
-		fmt.Printf("past it      lookups answer with the basics, unbilled, until usage resets\n")
+		fmt.Printf("past it      lookups answer with the basics, unbilled, and exit 1 until usage resets\n")
 	}
 	fmt.Printf("resets       %s (%s)\n",
 		acct.Usage.WindowEnd.Format(time.RFC3339), until(acct.Usage.WindowEnd))

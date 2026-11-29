@@ -20,6 +20,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/internetdata/cli/lib"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // Chunking to the batch endpoint's 1000 belongs to the SDK, so the bulk path
@@ -235,7 +236,7 @@ func TestAFreePlanKeysRefusedBatchIsLookedUpOneByOne(t *testing.T) {
 		}
 		gets.Add(1)
 		answer := answerFor(strings.TrimPrefix(r.URL.Path, "/"))
-		answer["trial_expired"] = true
+		answer["cap_reached"] = false
 		_ = json.NewEncoder(w).Encode(answer)
 	}))
 	t.Cleanup(api.Close)
@@ -757,6 +758,103 @@ func answerJSON(ip string) string {
 		`"relay":{},"tor":{}}`
 }
 
+// An answer with cap_reached true has the basics: it prints as any other, the AS's
+// and the domain's too, then the command fails with the SDK's quota_exceeded, so
+// a script stops, and the answer is never cached.
+func TestACappedAnswerPrintsThenFailsTheCommand(t *testing.T) {
+	var mu sync.Mutex
+	var asked []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/batch":
+			var in struct {
+				IPs []string `json:"ips"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			mu.Lock()
+			asked = append(asked, in.IPs...)
+			mu.Unlock()
+			results := make(map[string]any, len(in.IPs))
+			for _, ip := range in.IPs {
+				results[ip] = answerFor(ip)
+				results[ip].(map[string]any)["cap_reached"] = ip == "9.3.0.1"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": results, "errors": map[string]any{}})
+		case strings.HasPrefix(r.URL.Path, "/asn/"):
+			_, _ = fmt.Fprint(w, `{"asn":13335,"name":"N","country":"US","registry":"arin",`+
+				`"allocated":"2000-03-30","domain":"n.example","cap_reached":true}`)
+		default:
+			_, _ = fmt.Fprint(w, `{"domain":"example.com","is_registered":true,"has_a":true,"has_aaaa":false,`+
+				`"has_mx":false,"has_ns":true,"has_cname":false,"cap_reached":false}`)
+		}
+	}))
+	t.Cleanup(api.Close)
+	useAPI(t, api.URL, "paid-key")
+	gConfig.CacheEnabled = true
+
+	args := []string{"9.3.0.1", "9.3.0.2", "AS13335", "example.com"}
+	for run := range 2 {
+		out, err := captureStdout(t, func() error {
+			return runLookup(t.Context(), args, lookupOpts{format: lib.FormatJSONL})
+		})
+		var apiErr *internetdata.Error
+		if !errors.As(err, &apiErr) || apiErr.Kind != internetdata.KindQuotaExceeded {
+			t.Errorf("run %d: runLookup = %v, want quota_exceeded", run, err)
+		}
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		if len(lines) != len(args) {
+			t.Fatalf("run %d: wrote %d line(s), want %d:\n%s", run, len(lines), len(args), out)
+		}
+		for i, capped := range []bool{true, false, true, false} {
+			if strings.Contains(lines[i], `"error"`) || strings.Contains(lines[i], `"cap_reached":true`) != capped {
+				t.Errorf("run %d: wrote %s, want the answer, capped %v", run, lines[i], capped)
+			}
+		}
+	}
+	if got := strings.Join(asked, " "); got != "9.3.0.1 9.3.0.2 9.3.0.1" && got != "9.3.0.2 9.3.0.1 9.3.0.1" {
+		t.Errorf("asked for %s, want both, then the capped one again", got)
+	}
+}
+
+// A free key past its day is answered the basics, a 200, on every lookup, never a
+// spent allowance's 429: each address is still asked, and printed.
+func TestACappedAnswerSpendsNoAllowance(t *testing.T) {
+	var gets atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = fmt.Fprint(w, `{"error":"POST /batch needs a paid plan"}`)
+			return
+		}
+		gets.Add(1)
+		answer := answerFor(strings.TrimPrefix(r.URL.Path, "/"))
+		answer["cap_reached"] = true
+		_ = json.NewEncoder(w).Encode(answer)
+	}))
+	t.Cleanup(api.Close)
+	useAPI(t, api.URL, "free-key")
+	savedWidth := fConcurrency
+	t.Cleanup(func() { fConcurrency = savedWidth })
+	fConcurrency = 1
+
+	addrs := []string{"9.3.1.1", "9.3.1.2", "9.3.1.3"}
+	out, err := captureStdout(t, func() error {
+		return runLookup(t.Context(), addrs, lookupOpts{format: lib.FormatJSONL})
+	})
+	var apiErr *internetdata.Error
+	if !errors.As(err, &apiErr) || apiErr.Kind != internetdata.KindQuotaExceeded {
+		t.Errorf("runLookup = %v, want quota_exceeded", err)
+	}
+	if g := gets.Load(); int(g) != len(addrs) {
+		t.Errorf("sent %d GET(s), want one for each of %d", g, len(addrs))
+	}
+	if n := strings.Count(out, `"cap_reached":true`); n != len(addrs) {
+		t.Errorf("printed %d capped answer(s), want %d:\n%s", n, len(addrs), out)
+	}
+}
+
 // Past its address's day a lookup without a key is answered 429 with no Retry-After, which the SDK
 // never retries, and every lookup after it would be refused the same way, an AS's and a domain's
 // too, so none is sent: each carries the API's message, which names where to get a free key.
@@ -798,9 +896,8 @@ func TestASpentKeylessDaySendsNoMoreLookups(t *testing.T) {
 }
 
 // The basics leave is_bot, the seven service flags, the AS's type, the company and
-// the abuse contact out, which sdk-go reads as false, "" and empty structs until its
-// next major: every lookup prints them absent, the one served from the cache too,
-// and a paid answer's false and its company stay.
+// the abuse contact out: every lookup prints them absent, the one served from the
+// cache too, and a paid answer's false and its company stay.
 func TestAFlagTheAnswerLeftOutIsAbsentNotFalse(t *testing.T) {
 	paid := answerFor("9.1.0.2")
 	paid["is_bot"] = false

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // A spent allowance without a key is a spent keyless day, which `whoami` cannot show, since it

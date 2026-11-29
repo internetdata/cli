@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
+	"go.etcd.io/bbolt"
 )
 
 // The bucket is what stops one key's answers being served to another's.
@@ -153,23 +154,20 @@ func TestCacheForgetsAnExpiredAnswer(t *testing.T) {
 	}
 }
 
-// An answer cut to Unlimited's fields past the free trial or the overage cap is
-// not cached, so the lookup after a subscription or a raised cap asks again and
-// gets every field.
-func TestCacheSkipsAnAnswerReducedByTheTrialOrTheCap(t *testing.T) {
+// An answer cut to the basics past a free key's day, a paid key's quota or its
+// overage cap is not cached, so the lookup after the reset, a subscription or a
+// raised cap asks again and gets every field.
+func TestCacheSkipsACappedAnswer(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	yes, no := true, false
 	answers := []struct {
-		ip           string
-		trialExpired *bool
-		capReached   *bool
-		cached       bool
+		ip         string
+		capReached *bool
+		cached     bool
 	}{
-		{"45.83.91.1", &yes, nil, false},
-		{"45.83.91.2", nil, &yes, false},
-		{"45.83.91.3", &no, nil, true},
-		{"45.83.91.4", nil, &no, true},
-		{"45.83.91.5", nil, nil, true},
+		{"45.83.91.2", &yes, false},
+		{"45.83.91.4", &no, true},
+		{"45.83.91.5", nil, true},
 	}
 
 	cache, err := OpenCache("k", "", time.Hour)
@@ -180,7 +178,7 @@ func TestCacheSkipsAnAnswerReducedByTheTrialOrTheCap(t *testing.T) {
 	batch := make(map[string]Answer, len(answers))
 	for _, a := range answers {
 		batch[a.ip] = Answer{Result: &internetdata.Result{LookupResponse: internetdata.LookupResponse{
-			IP: a.ip, TrialExpired: a.trialExpired, CapReached: a.capReached,
+			IP: a.ip, CapReached: a.capReached,
 		}}}
 	}
 	cache.PutBatch(batch, "")
@@ -188,6 +186,40 @@ func TestCacheSkipsAnAnswerReducedByTheTrialOrTheCap(t *testing.T) {
 		if got := cache.Get(a.ip, "") != nil; got != a.cached {
 			t.Errorf("%s: cached is %v, want %v", a.ip, got, a.cached)
 		}
+	}
+}
+
+// A 1.x CLI cached an answer that left out a member its SDK read as false or ""
+// with that answer's false or "", and a record of what it left out. Such an
+// entry is a miss, or this CLI would print the member as served; one that left
+// nothing out is served.
+func TestCacheMissesAnEntryWithMembersHeldAsFalse(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cache, err := OpenCache("", "", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.Close()
+	now, _ := json.Marshal(time.Now())
+	entries := map[string]string{
+		"9.4.0.1": `{"c":` + string(now) + `,"r":{"ip":"9.4.0.1","is_bot":false},"u":["is_bot"]}`,
+		"9.4.0.2": `{"c":` + string(now) + `,"r":{"ip":"9.4.0.2","is_bot":false}}`,
+	}
+	if err := cache.db.Update(func(tx *bbolt.Tx) error {
+		for ip, raw := range entries {
+			if err := tx.Bucket(cache.bucket).Put([]byte(ip), []byte(raw)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if cache.Get("9.4.0.1", "") != nil {
+		t.Error("an entry recording a member left out was served")
+	}
+	if got := cache.Get("9.4.0.2", ""); got == nil || got.Result.IsBot == nil || *got.Result.IsBot {
+		t.Errorf("an entry that left nothing out read %+v", got)
 	}
 }
 

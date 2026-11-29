@@ -3,10 +3,11 @@ package lib
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 	"gopkg.in/yaml.v3"
 )
 
@@ -135,35 +136,25 @@ func TestCSVHoldsOneKind(t *testing.T) {
 	}
 }
 
-// trial_expired and cap_reached came last, so no column moved, and an address's
-// user_agent went before them in 1.11.0, so they stay last. The readable block
-// prints each after the answer's fields, where a user reads whether the
-// answer is Unlimited's: a trial key's because the day's full lookups are spent,
-// a paid key's because its organization's overage cap is reached. An answer
-// carries at most one of the two, so prints at most one.
+// cap_reached comes last, and an address's user_agent went before it in 1.11.0,
+// so it stays last. The readable block prints it after the answer's fields,
+// where a user reads whether the answer has the basics because its
+// organization's allowance is used.
 func TestPlanStateComesLast(t *testing.T) {
-	const (
-		spent  = `{"ip":"1.1.1.1","is_tor":false,"is_bogon":false,"trial_expired":true}`
-		capped = `{"ip":"2.2.2.2","is_tor":false,"is_bogon":false,"cap_reached":true}`
-	)
+	const capped = `{"ip":"2.2.2.2","is_tor":false,"is_bogon":false,"cap_reached":true}`
 	for _, columns := range [][]string{Columns, ASNColumns, DomainColumns} {
-		if tail := strings.Join(columns[len(columns)-2:], ","); tail != "trial_expired,cap_reached" {
-			t.Fatalf("the last columns are %s", tail)
+		if last := columns[len(columns)-1]; last != "cap_reached" || slices.Contains(columns, "trial_expired") {
+			t.Fatalf("the last column is %s, or trial_expired is still one", last)
 		}
 	}
-	for _, c := range []struct{ answer, field string }{{spent, "trial_expired"}, {capped, "cap_reached"}} {
-		lines := strings.Split(strings.TrimSpace(render(t, FormatPretty, Opts{}, c.answer)), "\n")
-		name, value, _ := strings.Cut(lines[len(lines)-1], " ")
-		if name != c.field || strings.TrimSpace(value) != "true" {
-			t.Errorf("the block ends %q, want %s true", lines[len(lines)-1], c.field)
-		}
+	lines := strings.Split(strings.TrimSpace(render(t, FormatPretty, Opts{}, capped)), "\n")
+	name, value, _ := strings.Cut(lines[len(lines)-1], " ")
+	if name != "cap_reached" || strings.TrimSpace(value) != "true" {
+		t.Errorf("the block ends %q, want cap_reached true", lines[len(lines)-1])
 	}
-	if got := render(t, FormatPretty, Opts{}, paidAnswer); strings.Contains(got, "trial_expired") {
-		t.Errorf("a paid answer printed trial_expired:\n%s", got)
-	}
-	rows := strings.Split(strings.TrimSpace(render(t, FormatCSV, Opts{}, spent, capped)), "\n")
-	if !strings.HasSuffix(rows[1], ",true,") || !strings.HasSuffix(rows[2], ",,true") {
-		t.Errorf("the trial row ends %q and the capped one %q", rows[1][len(rows[1])-6:], rows[2][len(rows[2])-6:])
+	rows := strings.Split(strings.TrimSpace(render(t, FormatCSV, Opts{}, capped)), "\n")
+	if !strings.HasSuffix(rows[1], ",true") {
+		t.Errorf("the capped row ends %q", rows[1][len(rows[1])-6:])
 	}
 	asn := renderOne(t, KindASN, "AS9009", FormatPretty, Opts{}, `{"asn":9009,"name":"M","cap_reached":false}`)
 	if !strings.HasSuffix(strings.TrimSpace(asn), "cap_reached  false") {

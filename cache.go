@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 	"go.etcd.io/bbolt"
 )
 
@@ -40,8 +40,9 @@ type entry struct {
 	Created time.Time `json:"c"`
 	// Result is the answer exactly as the SDK returned it.
 	Result *internetdata.Result `json:"r"`
-	// Unserved is what the answer left out that Result cannot show as absent.
-	Unserved []string `json:"u,omitempty"`
+	// Held is what a 1.x CLI recorded of an answer that left out members its SDK
+	// read as false or "". Such an entry is a miss, as this one would print them.
+	Held []string `json:"u,omitempty"`
 }
 
 // CachePath is the cache database file.
@@ -124,7 +125,7 @@ func (c *Cache) Get(ip, agent string) *Answer {
 		found = &e
 		return nil
 	})
-	if found == nil || found.Result == nil {
+	if found == nil || found.Result == nil || len(found.Held) > 0 {
 		return nil
 	}
 	if time.Since(found.Created) > c.ttl {
@@ -133,7 +134,7 @@ func (c *Cache) Get(ip, agent string) *Answer {
 		// behind the one lock bbolt has. Sweep handles removal.
 		return nil
 	}
-	return &Answer{Result: found.Result, Unserved: found.Unserved}
+	return &Answer{Result: found.Result}
 }
 
 // PutBatch stores many answers to lookups sending agent in one transaction,
@@ -159,7 +160,7 @@ func (c *Cache) PutBatch(results map[string]Answer, agent string) {
 			if answer.Result == nil || reduced(answer.Result) {
 				continue
 			}
-			raw, err := json.Marshal(entry{Created: now, Result: answer.Result, Unserved: answer.Unserved})
+			raw, err := json.Marshal(entry{Created: now, Result: answer.Result})
 			if err != nil {
 				continue
 			}
@@ -184,10 +185,11 @@ func entryKey(ip, agent string) []byte {
 }
 
 // reduced reports an answer cut to the basics past a free key's daily full
-// answers or the overage cap. It is unbilled, so caching it saves nothing, and a
-// cached one would outlive the day's reset, a new subscription or a raised cap.
+// answers, a paid key's quota or its overage cap. It is unbilled, so caching it
+// saves nothing, and a cached one would outlive the day's reset, a new
+// subscription or a raised cap.
 func reduced(r *internetdata.Result) bool {
-	return internetdata.BoolValue(r.TrialExpired) || internetdata.BoolValue(r.CapReached)
+	return internetdata.BoolValue(r.CapReached)
 }
 
 // CacheStats is what `cache info` reports.

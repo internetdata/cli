@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // The API reads a license whose term has not begun as `expired`, beside the

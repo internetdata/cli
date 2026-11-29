@@ -284,6 +284,8 @@ $ jq -r 'select(.error) | .ip' answers.jsonl
 
 CSV has no column for an error, so with `--csv` a failed row holds the address, AS or domain alone, and its error goes to standard error.
 
+An answer with `cap_reached` set to `true` exits 1 too. Once your organization's lookups with every field are used, the API keeps answering with the basics, and a script reading on would run without the fields it was built on. So the CLI prints that answer as any other, then writes `quota_exceeded` to standard error and exits 1, after everything else is printed.
+
 ### Sessions
 
 Credentials are stored in named sessions, so one machine can hold several organizations' keys and switch between them without logging in again:
@@ -320,7 +322,7 @@ fields       max tier
 used         412,908 of 1,000,000
              [################                        ] 41.3%
 hard limit   1,000,000
-past it      lookups answer with the basics, unbilled, until usage resets
+past it      lookups answer with the basics, unbilled, and exit 1 until usage resets
 resets       2026-10-04T07:00:00Z (in 20d)
 ```
 
@@ -400,13 +402,13 @@ How much you get back per lookup depends on the plan behind your key. See the [p
 
 **A field your plan does not include is missing from the answer, not `false`.** `is_vpn` absent means it is not in your plan; `is_vpn: false` means we checked and it is not a VPN. The readable output prints only what you were served; CSV writes an empty cell for absent and the literal `false` for false. `--show-absent` renders the lot.
 
-On a free key, each answer carries `trial_expired`: `false` for each day's first lookups, which answer every field, and `true` once they're spent and the answer has the basics alone. `internetdata whoami` shows how many are left today. A paid key's answers carry `cap_reached` instead, `true` once your organization's overage cap is reached and the answer has the basics alone, which isn't billed.
+Every answer to a key carries `cap_reached`: `false` while it has every field, and `true` once your organization's allowance is used and the answer has the basics alone. On a free key that's each day's first lookups, and `internetdata whoami` shows how many are left today. On a paid key it's your quota with overage off, or your overage cap, and an answer past it isn't billed. A lookup prints a capped answer, then exits 1 (see [Exit status](#exit-status)).
 
-A lookup sent with `--user-agent` gets `user_agent` on a paid plan or a free key's full answers: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `trial_expired` and `cap_reached` stay last in an address's CSV. They're empty for a lookup sent without one.
+A lookup sent with `--user-agent` gets `user_agent` on a paid plan or a free key's full answers: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `cap_reached` stays last in an address's CSV. They're empty for a lookup sent without one.
 
 ## Caching
 
-Address answers are cached on disk, so looking the same address up twice costs one request rather than two. An AS or a domain is never cached, and neither is an answer with `trial_expired` or `cap_reached` set to `true`, so once the day's lookups with every field reset, you subscribe or your cap is raised, the next lookup gets every field.
+Address answers are cached on disk, so looking the same address up twice costs one request rather than two. An AS or a domain is never cached, and neither is an answer with `cap_reached` set to `true`, so once the day's lookups with every field reset, you subscribe or your cap is raised, the next lookup gets every field.
 
 ```bash
 internetdata cache info

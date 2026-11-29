@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // unlimitedAnswer is what a lookup without a key serves: the common set and
@@ -160,35 +160,32 @@ func TestAbsentIsNotFalse(t *testing.T) {
 	}
 }
 
-// An empty detail object is PRESENT and means its flag is false, which is not
-// the answer a plan without that object gives.
-// Served leaves out each member the answer did not carry although its Go type
-// holds a value, at any depth, and keeps every other member.
-func TestServedLeavesOutWhatTheAnswerLeftOut(t *testing.T) {
+// A member the answer left out prints absent, the eight service flags, asn.type,
+// company and abuse included, which sdk-go v2 read as false, "" or a struct of
+// empty members; one it served prints as served, false included.
+func TestAMemberTheAnswerLeftOutIsAbsent(t *testing.T) {
+	served := false
 	answer := &internetdata.Result{LookupResponse: internetdata.LookupResponse{IP: "9.1.0.1"}}
-	rec, err := Flatten(Served{Answer: answer, Unserved: []string{"is_bot", "asn.type"}})
+	rec, err := Flatten(answer)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"is_bot", "asn.type"} {
-		if rec[field].Present {
+	for _, field := range []string{"is_bot", "is_carrier", "is_bittorrent", "asn.type", "company", "abuse"} {
+		if rec.Get(field).Present {
 			t.Errorf("%s is present, which the answer left out", field)
 		}
 	}
-	for _, field := range []string{"ip", "is_carrier", "is_tor", "asn.asn"} {
-		if !rec[field].Present {
-			t.Errorf("%s is absent, which the answer carried", field)
-		}
-	}
-	whole, err := Flatten(Served{Answer: answer})
-	if err != nil {
+	answer.IsBot = &served
+	if rec, err = Flatten(answer); err != nil {
 		t.Fatal(err)
 	}
-	if got := whole["is_bot"]; !got.Present || got.Text != "false" {
+	if got := rec["is_bot"]; !got.Present || got.Text != "false" {
 		t.Errorf("is_bot of an answer that served it reads %+v, want false", got)
 	}
 }
 
+// An empty detail object is PRESENT and means its flag is false, which is not
+// the answer a plan without that object gives.
 func TestEmptyObjectIsPresentNotAbsent(t *testing.T) {
 	paid := flattenJSON(t, paidAnswer)
 	if c := paid.Get("resproxy"); !c.Present || c.Text != "" {
@@ -287,14 +284,13 @@ func TestAllListsEveryColumn(t *testing.T) {
 // address's.
 func TestPresentListsAnASAndADomainInTheirOwnOrder(t *testing.T) {
 	gotASN := flattenJSON(t, asnPaidAnswer).Present(KindASN)
-	wantASN := slices.DeleteFunc(slices.Clone(ASNColumns), func(c string) bool { return c == "trial_expired" })
-	if !reflect.DeepEqual(gotASN, wantASN) {
-		t.Errorf("AS: got %v\nwant %v", gotASN, wantASN)
+	if !reflect.DeepEqual(gotASN, ASNColumns) {
+		t.Errorf("AS: got %v\nwant %v", gotASN, ASNColumns)
 	}
 	gotDomain := flattenJSON(t, domainPaidAnswer).Present(KindDomain)
 	records := DomainColumns[:slices.Index(DomainColumns, "disposable.confidence")]
-	page := DomainColumns[slices.Index(DomainColumns, "web.url"):slices.Index(DomainColumns, "trial_expired")]
-	wantDomain := slices.Concat(records, []string{"disposable"}, page, []string{"cap_reached"})
+	page := DomainColumns[slices.Index(DomainColumns, "web.url"):]
+	wantDomain := slices.Concat(records, []string{"disposable"}, page)
 	if !reflect.DeepEqual(gotDomain, wantDomain) {
 		t.Errorf("domain: got %v\nwant %v", gotDomain, wantDomain)
 	}
