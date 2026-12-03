@@ -53,6 +53,7 @@ const paidAnswer = `{
   "whois":{"id":"M247-LTD-Vienna","name":"M247 Vienna","org":"ORG-MES59-RIPE","country":"AT",
     "status":"LEGACY","source":"ripe","domain":"m247.ro","abuse_email":"abuse@m247.ro","asn":9009},
   "rwhois":{"id":"","name":"","country":"","source":"","domain":"","abuse_email":""},
+  "reverse_ip":{"total":0,"domains":[]},
   "hosted_domains":{"total":0,"domains":[]},
   "cap_reached":false
 }`
@@ -76,7 +77,7 @@ const asnUnlimitedAnswer = `{"asn":9009,"name":"M247 Europe SRL","country":"RO",
 	`"allocated":"2005-06-06","domain":"m247global.com"}`
 
 // asnPaidAnswer is an AS's answer on a paid plan: the counts, the whois record
-// keyed as the API documents it, the prefixes, the neighbors and the hosted domains.
+// keyed as the API documents it, the prefixes, the neighbors and the domains on its addresses.
 const asnPaidAnswer = `{
   "asn":9009,"name":"M247 Europe SRL","country":"RO","registry":"ripe","allocated":"2005-06-06",
   "domain":"m247global.com","type":"hosting","num_ips":1615872,"num_prefixes4":4510,"num_prefixes6":807,
@@ -95,14 +96,16 @@ const asnPaidAnswer = `{
     "country":"VN","size":1024,"other_origins":[]}],
   "rank":341,"tier1":false,"num_upstreams":18,"upstreams":[174,260],"num_peers":1018,"peers":[42,286],
   "num_downstreams":146,"downstreams":[3210,3503],
+  "reverse_asn":{"total":51759,"domains":["fotopedia.com","kissfm.ro"]},
   "hosted_domains":{"total":51759,"domains":["fotopedia.com","kissfm.ro"]},
   "cap_reached":false
 }`
 
 // domainPaidAnswer is a domain's answer on a paid plan: its records, the
-// network on each address, the domains sharing its first, its organization's
-// ranges, an empty disposable object under a false flag, its home page and the
-// domains redirecting or linking to it.
+// network on each address, the domains sharing its first, its name servers and
+// its mail servers, its company, its organization's ranges, an empty
+// disposable object under a false flag, its home page and the domains
+// redirecting or linking to it.
 const domainPaidAnswer = `{
   "domain":"example.com","is_registered":true,"is_disposable":false,"has_a":true,"has_aaaa":true,
   "has_mx":true,"has_ns":true,"has_cname":false,
@@ -112,7 +115,11 @@ const domainPaidAnswer = `{
     "ns":[{"host":"ns1.example.com","last_seen":"2026-11-08"}],"cname":[]},
   "hosting":[{"ip":"192.0.2.10","asn":{"asn":64496,"name":"EXAMPLE-AS","domain":"example.net",
     "type":"hosting","prefix":"192.0.2.0/24","country":"US","rpki_status":"valid"}}],
+  "reverse_ip":{"ip":"192.0.2.10","total":3,"domains":["example.net","example.org","shop.example"]},
   "cohosted_domains":{"ip":"192.0.2.10","total":3,"domains":["example.net","example.org","shop.example"]},
+  "reverse_ns":{"total":2,"domains":["example.net","example.org"]},
+  "reverse_mx":{"total":1,"domains":["example.net"]},
+  "company":{"name":"Example Inc.","domain":"example.com","type":"business","country":"US"},
   "ip_ranges":{"domain":"example.com","redirects_to":"","total":1,"ipv4":256,
     "ranges":[{"range":"192.0.2.0/24","name":"EXAMPLE-NET","country":"US"}]},
   "disposable":{},
@@ -279,8 +286,8 @@ func TestAllListsEveryColumn(t *testing.T) {
 }
 
 // An AS lists its registration, then its counts, then its whois record, then
-// its prefixes, neighbors and hosted domains; a domain its flags, then its
-// records, ranges and disposable detail. Each in its own order, never in an
+// its prefixes, neighbors and the domains on its addresses; a domain its flags,
+// then its records, ranges and disposable detail. Each in its own order, never in an
 // address's.
 func TestPresentListsAnASAndADomainInTheirOwnOrder(t *testing.T) {
 	gotASN := flattenJSON(t, asnPaidAnswer).Present(KindASN)

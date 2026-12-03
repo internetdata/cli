@@ -36,6 +36,8 @@ const (
 // is_bot after is_cdn and bot after cdn, the answer's order, moving every column
 // after is_cdn, and 1.11.0 put user_agent after hosted_domains, so the plan-state
 // flag stays last. 2.0.0 dropped trial_expired, which the API no longer serves.
+// 2.1.0 put reverse_ip before hosted_domains, its deprecated twin, the answer's
+// order, moving user_agent and cap_reached two columns right.
 var Columns = []string{
 	"ip",
 	"is_bogon",
@@ -99,6 +101,7 @@ var Columns = []string{
 	"whois.id", "whois.name", "whois.org", "whois.country", "whois.status", "whois.source",
 	"whois.domain", "whois.abuse_email", "whois.asn",
 	"rwhois.id", "rwhois.name", "rwhois.country", "rwhois.source", "rwhois.domain", "rwhois.abuse_email",
+	"reverse_ip.total", "reverse_ip.domains",
 	"hosted_domains.total", "hosted_domains.domains",
 
 	// Only to a lookup that sent a visitor's agent, on a paid plan or a full free answer,
@@ -119,19 +122,21 @@ var Flags = []string{
 
 // Objects are an address's objects, in the order output presents them: each
 // flag's detail object, then the location, the AS, the company, the abuse
-// contact, the registry records and the hosted domains, which every keyed
-// answer carries whole, and the visitor's agent.
+// contact, the registry records and the domains on the address, under its new
+// name and its deprecated one, which every keyed answer carries whole, and the
+// visitor's agent.
 var Objects = []string{
 	"vpn", "tor", "relay", "resproxy", "dcproxy", "mobproxy", "pubproxy", "hosting", "cdn", "bot",
 	"carrier", "satellite", "ssh", "smtp", "dns_resolver", "bittorrent",
-	"location", "asn", "company", "abuse", "whois", "rwhois", "hosted_domains", "user_agent",
+	"location", "asn", "company", "abuse", "whois", "rwhois", "reverse_ip", "hosted_domains",
+	"user_agent",
 }
 
 // ASNColumns is every field an AS's answer can carry, in CSV's order, under the
 // same rule as Columns. The whois record is keyed as the API documents it, and
 // prefixes, upstreams, peers and downstreams are each one column holding the list.
-// An exception of the same kind was chosen: 1.7.0 put rank to hosted_domains.domains after
-// prefixes.
+// Exceptions of the same kind were chosen: 1.7.0 put rank to hosted_domains.domains after
+// prefixes, and 2.1.0 put reverse_asn before hosted_domains, its deprecated twin.
 var ASNColumns = []string{
 	"asn", "name", "country", "registry", "allocated", "domain",
 	"type", "num_ips", "num_prefixes4", "num_prefixes6", "rpki_valid", "rpki_invalid", "rpki_not_found",
@@ -145,20 +150,28 @@ var ASNColumns = []string{
 	"whois.org_country", "whois.org_city", "whois.abuse_validated", "whois.abuse_unvalidated_since",
 	"prefixes",
 	"rank", "tier1", "num_upstreams", "upstreams", "num_peers", "peers", "num_downstreams", "downstreams",
+	"reverse_asn.total", "reverse_asn.domains",
 	"hosted_domains.total", "hosted_domains.domains",
 	"cap_reached",
 }
 
 // DomainColumns is every field a domain's answer can carry, in CSV's order,
 // under the same rule as Columns. Each record type is one column holding its
-// list, as are the ranges, the hosting and each list of domains or hosts. One
-// exception was chosen: 1.9.0 put hosting to backlinks.domains in the answer's
-// order, moving the ranges and the disposable detail four columns right.
+// list, as are the ranges, the hosting and each list of domains or hosts.
+// Exceptions were chosen, each in the answer's order: 1.9.0 put hosting to
+// backlinks.domains, moving the ranges and the disposable detail four columns
+// right, and 2.1.0 put reverse_ip before cohosted_domains, its deprecated twin,
+// and reverse_ns, reverse_mx and company after it, moving every column from
+// ip_ranges.domain eleven right.
 var DomainColumns = []string{
 	"domain", "is_registered", "is_disposable", "has_a", "has_aaaa", "has_mx", "has_ns", "has_cname",
 	"dns.a", "dns.aaaa", "dns.mx", "dns.ns", "dns.cname",
 	"hosting",
+	"reverse_ip.ip", "reverse_ip.total", "reverse_ip.domains",
 	"cohosted_domains.ip", "cohosted_domains.total", "cohosted_domains.domains",
+	"reverse_ns.total", "reverse_ns.domains",
+	"reverse_mx.total", "reverse_mx.domains",
+	"company.name", "company.domain", "company.type", "company.country",
 	"ip_ranges.domain", "ip_ranges.redirects_to", "ip_ranges.total", "ip_ranges.ipv4", "ip_ranges.ranges",
 	"disposable.confidence", "disposable.providers", "disposable.first_seen", "disposable.last_seen",
 	"web.url", "web.title", "web.description", "web.last_seen", "web.links.total", "web.links.hosts",
@@ -200,7 +213,8 @@ var schemas = map[Kind]schema{
 			"domain", "is_registered", "is_disposable", "has_a", "has_aaaa", "has_mx", "has_ns", "has_cname",
 		},
 		objects: []string{
-			"dns", "hosting", "cohosted_domains", "ip_ranges", "disposable", "web", "redirects", "backlinks",
+			"dns", "hosting", "reverse_ip", "cohosted_domains", "reverse_ns", "reverse_mx", "company",
+			"ip_ranges", "disposable", "web", "redirects", "backlinks",
 		},
 		key: "domain",
 	},
@@ -377,7 +391,7 @@ func (r Record) listed(s schema, absent, agentSent bool) []string {
 			}
 		}
 	}
-	// A field no object holds, as cap_reached or an AS's hosted_domains, in the columns' order.
+	// A field no object holds, as cap_reached or an AS's reverse_asn, in the columns' order.
 	for _, col := range s.columns {
 		if obj, _, dotted := strings.Cut(col, "."); !dotted || !slices.Contains(s.objects, obj) {
 			emit(col)
