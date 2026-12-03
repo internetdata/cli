@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.1.0 - 2026-12-03
+
+### Breaking changes
+
+- Take sdk-go v3.1.0: reverse_ip, reverse_asn, reverse_ns, reverse_mx, company ([`0e3b5c9`](https://github.com/internetdata/cli/commit/0e3b5c9e3ff8310ed7251c029eb415f2e77a5908))
+
 ## 2.0.0 - 2026-11-29
 
 ### Breaking changes
