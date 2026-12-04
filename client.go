@@ -24,7 +24,7 @@ type Client struct {
 	api   *internetdata.Client
 	cache *Cache
 	key   string
-	// spent is the refusal of a spent allowance, which answers every later lookup unsent.
+	// spent is the refusal of a spent quota, which answers every later lookup unsent.
 	spent atomic.Pointer[internetdata.Error]
 }
 
@@ -112,7 +112,9 @@ func answerOf(entry internetdata.BatchResult) Answer {
 
 // basics is a lookup's answer, or the basics a capped one carries in its error,
 // which is returned beside them: the CLI prints a capped answer as any other,
-// then fails the command.
+// then fails the command. The API refuses a lookup past its organization's
+// quota instead since 2026-12-04, an error with no answer, so this holds only
+// for an answer an older API served.
 func basics[T any](r *T, err error) (*T, error) {
 	var capped *internetdata.CappedError[T]
 	if errors.As(err, &capped) {
@@ -189,8 +191,8 @@ func (c *Client) LookupBatch(
 // lookupEach answers addresses one GET each, at the batch width, for a caller
 // whose batch is refused: no key, or a key on the free plan. A 429 with
 // Retry-After is the free rate, which the SDK waits out and retries; one without
-// is a spent allowance, a keyless day's, which it never retries, and which
-// answers every lookup after it without a request (unlessSpent).
+// is a spent quota, which it never retries, and which answers every lookup
+// after it without a request (unlessSpent).
 func (c *Client) lookupEach(
 	ctx context.Context, ips []string, agent string,
 ) map[string]internetdata.BatchResult {
@@ -215,8 +217,8 @@ func (c *Client) lookupEach(
 	return out
 }
 
-// unlessSpent is lookup's answer, or the refusal of an allowance an earlier
-// lookup found spent, without a request. A spent allowance it meets is recorded:
+// unlessSpent is lookup's answer, or the refusal of a quota an earlier lookup
+// found spent, without a request. A spent quota it meets is recorded:
 // a 429, never a capped answer, which is a 200 with the basics, as every later
 // lookup's will be.
 func unlessSpent[T any](c *Client, lookup func() (*T, error)) (*T, error) {
@@ -303,7 +305,7 @@ func explain(err error) error {
 		if key, _ := gConfig.ResolveKey(); key == "" {
 			return fmt.Errorf("%w\n`%s signup` creates a free account and signs this machine in", err, progBase)
 		}
-		return fmt.Errorf("%w\nsee `%s whoami` for the allowance and when it resets", err, progBase)
+		return fmt.Errorf("%w\nsee `%s whoami` for the quota and when it resets", err, progBase)
 	case internetdata.KindRateLimited:
 		return fmt.Errorf("%w\nslow down, or lower --concurrency", err)
 	}

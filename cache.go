@@ -184,9 +184,9 @@ func entryKey(ip, agent string) []byte {
 	return []byte(ip + "|" + hex.EncodeToString(sum[:8]))
 }
 
-// reduced reports an answer cut to the basics past a free key's daily full
-// answers, a paid key's quota or its overage cap. It is unbilled, so caching it
-// saves nothing, and a cached one would outlive the day's reset, a new
+// reduced reports an answer with cap_reached true, the basics an older API served
+// past an organization's quota or overage cap. It is unbilled, so caching it
+// saves nothing, and a cached one would outlive the quota's reset, a new
 // subscription or a raised cap.
 func reduced(r *internetdata.Result) bool {
 	return internetdata.BoolValue(r.CapReached)

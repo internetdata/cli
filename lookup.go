@@ -187,8 +187,8 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 	return nil
 }
 
-// lookupTarget answers one AS or domain, or carries the refusal of an allowance
-// an earlier lookup found spent. A capped answer comes with its error, as basics
+// lookupTarget answers one AS or domain, or carries the refusal of a quota an
+// earlier lookup found spent. A capped answer comes with its error, as basics
 // gives it; answer is nil only where there is none.
 func lookupTarget(ctx context.Context, client *Client, t target) (answer any, err error) {
 	if t.kind == lib.KindASN {
@@ -312,8 +312,8 @@ var errNothingFound = errors.New("no addresses found in the input; expected an I
 
 // errUnanswered is returned once every answer is written, when at least one
 // address, AS or domain got its error in place of an answer. It only sets the
-// exit status, so that a refused key or a spent allowance fails a script rather
-// than reading as an answer.
+// exit status, so that a refused key or a spent quota fails a script rather than
+// reading as an answer.
 var errUnanswered = errors.New("not every address was answered")
 
 // writeOne renders one address's answer in the chosen format.

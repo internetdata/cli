@@ -61,11 +61,9 @@ Description:
   your API keys this machine should hold, and nothing is typed or pasted here.
   If no browser opens, both URLs are printed.
 
-  You do not need an account to try this tool: without a key, the free plan
-  answers a number of lookups a day, each saying where an address is, its AS
-  and hostname, and whether it is a Tor exit, a relay or anycast. A free
-  account's key answers every field for each day's first lookups and those
-  fields after them, and a paid plan answers them all.
+  A free account's key answers where an address is, its AS and hostname, and
+  whether it is a Tor exit, a relay or anycast, on its organization's quota,
+  and a paid plan answers every field.
 
 Options:
   --no-browser

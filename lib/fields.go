@@ -108,8 +108,8 @@ var Columns = []string{
 	// from 1.11.0: the agent it names, its kind, and whether the address bears it out.
 	"user_agent.agent", "user_agent.kind", "user_agent.verdict",
 
-	// On every answer to a key: false while it has every field, true once its
-	// organization's allowance is used and it has the basics.
+	// On every answer to a key: false since 2026-12-04, when a lookup past its
+	// organization's quota became a refusal; true meant an answer with the basics.
 	"cap_reached",
 }
 

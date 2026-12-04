@@ -11,7 +11,7 @@ Look up what every InternetData database says about an IP address - where it is,
 
 ## Getting Started
 
-No account is needed to start: without a key, the free plan answers a number of lookups a day, each saying where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request. A free account's key answers every field for each day's first lookups and those fields after them, and a paid plan answers all our data fields and looks addresses up in batches of up to 1,000.
+Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers all our data fields and looks addresses up in batches of up to 1,000. See the [plans](https://internetdata.io/pricing).
 
 ### macOS
 
@@ -120,7 +120,7 @@ Usage: internetdata <ip | cidr | range | file | as | domain>... [<opts>]
 
 ### Login
 
-You can use the CLI without an account, but a key widens the answer and raises your allowance. `internetdata login` opens your browser, you confirm a short code, and you pick which of your API keys this machine should hold:
+Your key decides which fields an answer carries and the quota your lookups count against. `internetdata login` opens your browser, you confirm a short code, and you pick which of your API keys this machine should hold:
 
 ```console
 $ internetdata login
@@ -185,9 +185,10 @@ asn.prefix                146.70.116.0/24
 asn.country               RO
 asn.rpki_status           not_found
 hostname                  ""
+cap_reached               false
 ```
 
-That is the free plan's answer, without a key. A paid plan, and a free key's first lookups each day, add the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
+That is a free key's answer. A paid plan adds the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
 
 Private, reserved and documentation addresses are answered locally without a request, so they cost nothing and work offline.
 
@@ -195,12 +196,13 @@ Private, reserved and documentation addresses are answered locally without a req
 
 ```console
 $ internetdata AS9009
-asn        9009
-name       M247 Europe SRL
-country    RO
-registry   ripe
-allocated  2005-06-06
-domain     m247global.com
+asn          9009
+name         M247 Europe SRL
+country      RO
+registry     ripe
+allocated    2005-06-06
+domain       m247global.com
+cap_reached  false
 
 $ internetdata example.com
 domain         example.com
@@ -210,6 +212,7 @@ has_aaaa       true
 has_mx         true
 has_ns         true
 has_cname      false
+cap_reached    false
 ```
 
 Every plan answers an AS's registration, and whether a domain is registered and which record types it has. A paid plan adds the AS's whois record, the prefixes it announces, its rank, upstreams, peers and downstreams and the domains it hosts, and the domain's records, the network on each of its addresses, the other domains on its first, the domains sharing its name servers or its mail servers, the company behind it, its organization's IP ranges, `is_disposable`, its home page and the domains redirecting or linking to it. Each is one request, never cached or batched, and is typed as an argument: a list, piped or in a file, is read for addresses. An AS or a domain beside addresses is answered after them.
@@ -263,7 +266,7 @@ Output formats are `--pretty`, `--json`, `--jsonl`, `--csv` and `--yaml`. A CSV 
 
 ### Crawler verification
 
-`--user-agent` sends a visitor's User-Agent with every address, and on a paid plan or a free key's full answers each answer's `user_agent` names the agent, its kind, and whether this address bears it out: `verified`, `spoofed`, `unverifiable` or `not_bot`. So a request claiming to be Googlebot can be checked against the address it came from:
+`--user-agent` sends a visitor's User-Agent with every address, and on a paid plan each answer's `user_agent` names the agent, its kind, and whether this address bears it out: `verified`, `spoofed`, `unverifiable` or `not_bot`. So a request claiming to be Googlebot can be checked against the address it came from:
 
 ```console
 $ internetdata bulk 66.249.66.1 146.70.116.130 -f ip,user_agent --csv \
@@ -277,7 +280,7 @@ One agent goes with every address in a run.
 
 ### Exit status
 
-A lookup exits 1 when anything could not be answered, and 0 when everything was. Whatever went wrong - a key the API refused, a spent allowance, the API out of reach - that address, AS or domain gets its error in the output, in place of its answer, and everything else is answered as usual. A script that can live with gaps adds `|| true` and finds them in the output:
+A lookup exits 1 when anything could not be answered, and 0 when everything was. Whatever went wrong - a key the API refused, a spent quota, the API out of reach - that address, AS or domain gets its error in the output, in place of its answer, and everything else is answered as usual. A script that can live with gaps adds `|| true` and finds them in the output:
 
 ```console
 $ internetdata bulk addresses.txt --jsonl > answers.jsonl || true
@@ -286,7 +289,7 @@ $ jq -r 'select(.error) | .ip' answers.jsonl
 
 CSV has no column for an error, so with `--csv` a failed row holds the address, AS or domain alone, and its error goes to standard error.
 
-An answer with `cap_reached` set to `true` exits 1 too. Once your organization's lookups with every field are used, the API keeps answering with the basics, and a script reading on would run without the fields it was built on. So the CLI prints that answer as any other, then writes `quota_exceeded` to standard error and exits 1, after everything else is printed.
+Once your organization's quota is used, the API refuses lookups until the quota resets, and the command exits 1 with that error. `internetdata whoami` shows how much of the quota is used and when it resets.
 
 ### Sessions
 
@@ -323,12 +326,11 @@ fields       max tier
 
 used         412,908 of 1,000,000
              [################                        ] 41.3%
-hard limit   1,000,000
-past it      lookups answer with the basics, unbilled, and exit 1 until usage resets
+past it      a lookup is refused, and exits 1, until the quota resets
 resets       2026-10-04T07:00:00Z (in 20d)
 ```
 
-With overage turned on in Billing, `hard limit` is your overage cap, or `none` without one, and lookups past the quota are billed as overage. Also spelled `entitlement`. Usage counts against the anniversary of your subscription, not the calendar month and not the billing period, and it is the same number a lookup is gated on. On the free plan, `whoami` shows today's lookups with every field instead, out of how many each day gets, and when they reset.
+With overage turned on in Billing, lookups past the quota are billed as overage, and `overage cap` shows the cap you set, past which a lookup is refused; `overage` says when there is none. Also spelled `entitlement`. Usage counts from the anniversary of your subscription, or of your organization's creation on the free plan, not the calendar month and not the billing period, and it is the same number a lookup is gated on.
 
 ### Databases
 
@@ -400,17 +402,17 @@ Note that as long as the `COMP_LINE` environment variable is provided to the bin
 
 ## Data
 
-How much you get back per lookup depends on the plan behind your key. See the [plans](https://internetdata.io/pricing) for what each includes. The examples in this document use no key.
+How much you get back per lookup depends on the plan behind your key. See the [plans](https://internetdata.io/pricing) for what each includes. The examples in this document use a free key.
 
 **A field your plan does not include is missing from the answer, not `false`.** `is_vpn` absent means it is not in your plan; `is_vpn: false` means we checked and it is not a VPN. The readable output prints only what you were served; CSV writes an empty cell for absent and the literal `false` for false. `--show-absent` renders the lot.
 
-Every answer to a key carries `cap_reached`: `false` while it has every field, and `true` once your organization's allowance is used and the answer has the basics alone. On a free key that's each day's first lookups, and `internetdata whoami` shows how many are left today. On a paid key it's your quota with overage off, or your overage cap, and an answer past it isn't billed. A lookup prints a capped answer, then exits 1 (see [Exit status](#exit-status)).
+Every answer to a key carries `cap_reached`, which is `false`: past your organization's quota a lookup is refused rather than answered with fewer fields, as [Exit status](#exit-status) describes.
 
-A lookup sent with `--user-agent` gets `user_agent` on a paid plan or a free key's full answers: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `cap_reached` stays last in an address's CSV. They're empty for a lookup sent without one.
+A lookup sent with `--user-agent` gets `user_agent` on a paid plan: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `cap_reached` stays last in an address's CSV. They're empty for a lookup sent without one.
 
 ## Caching
 
-Address answers are cached on disk, so looking the same address up twice costs one request rather than two. An AS or a domain is never cached, and neither is an answer with `cap_reached` set to `true`, so once the day's lookups with every field reset, you subscribe or your cap is raised, the next lookup gets every field.
+Address answers are cached on disk, so looking the same address up twice costs one request rather than two. An AS or a domain is never cached.
 
 ```bash
 internetdata cache info
