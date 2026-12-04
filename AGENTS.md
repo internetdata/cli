@@ -49,8 +49,12 @@ describes and downloads the databases.
   returns an answer with `cap_reached` true as a `CappedError` holding it, and
   `basics` takes the answer back out beside its error, so each writer prints it
   and `runLookup` (and `myip`) return `quota_exceeded` once everything is
-  printed, exit 1. It is a 200, never a spent allowance's 429, so `unlessSpent`
-  keeps asking. Never cached (`reduced`). sdk-go v3 reads a member the answer
+  printed, exit 1. It is a 200, never a spent quota's 429, so `unlessSpent`
+  keeps asking. Never cached (`reduced`). Since 2026-12-04 the API sends none:
+  past any quota it refuses with that 429 instead, so this path serves only an
+  older API's answer, and 2.1.1's help and README describe the refusal alone,
+  each example a free key's answer, and no text shows a lookup without a
+  key. sdk-go v3 reads a member the answer
   left out as nil, so 1.x's record of them (`u` in a cache entry) is gone, and an
   entry still carrying one is a miss (`Cache.Get`).
 - **The AS whois record is a map in the SDK**, so its 39 columns come from the
@@ -81,27 +85,27 @@ describes and downloads the databases.
   `app-E.internetdata.io`, and an `api`-labeled host keeps the sibling shape.
   `cmd_signup_test.go` pins it.
 
-## Channel state (2026-12-03, v2.1.0)
+## Channel state (2026-12-04, v2.1.1)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `2.0.0` and `latest`) and apt were each verified serving
-2.1.0, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
+anonymous pull, `2.1.1` and `latest`) and apt were each verified serving
+2.1.1, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
 module path moved to `/v2` with the major, as Go requires. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 2.1.0 that way. Its index lists all 40
-versions, 1.0.0 to 2.1.0. The tap's formula names 2.1.0 with the release's own
+`signed-by`; a fresh bookworm installed 2.1.1 that way. Its index lists all 41
+versions, 1.0.0 to 2.1.1. The tap's formula names 2.1.1 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
-stages only `Formula/`. Chocolatey approved every version through 2.0.0, with
+stages only `Formula/`. Chocolatey approved every version through 2.1.0, with
 no human since 1.3.0, as a trusted package. winget took its first version, 1.4.7 as `InternetData.CLI`, on
 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
 `winget` job, which must go green. The job copies the last merged version's
 locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
-1.11.2's #492259 for the free plan's day). Every version through 2.0.0 (#492406)
-merged but 1.8.3, closed as superseded; 2.1.0 is #496220. A `URL-Validation-Error` from a GitHub 503
+1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota). Every version through 2.1.0 (#496220)
+merged but 1.8.3, closed as superseded. A `URL-Validation-Error` from a GitHub 503
 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
