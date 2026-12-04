@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.1.1 - 2026-12-04
+
+### Fixes
+
+- whoami shows a free key's usage against its quota, and that past it a lookup is refused ([`354a8a4`](https://github.com/internetdata/cli/commit/354a8a4e1aeb6abba200ccbcfe8f3be5f303572b))
+- Help, README and store text: a free key answers the basics on its organization's quota ([`b513dca`](https://github.com/internetdata/cli/commit/b513dca55c87dd04322e0137aec3ef6deb1c4940))
+
 ## 2.1.0 - 2026-12-03
 
 ### Breaking changes
