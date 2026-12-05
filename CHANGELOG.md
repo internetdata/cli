@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.2.0 - 2026-12-05
+
+### Breaking changes
+
+- Take sdk-go v3.2.0: is_ispproxy and ispproxy ([`2ca7b00`](https://github.com/internetdata/cli/commit/2ca7b00dd69a166e3d7260affeadaa223032d1f0))
+
 ## 2.1.1 - 2026-12-04
 
 ### Fixes
