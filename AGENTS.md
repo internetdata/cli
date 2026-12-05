@@ -31,9 +31,10 @@ describes and downloads the databases.
   2.1.0 put each `reverse_*` member before its deprecated twin
   (`hosted_domains`, `cohosted_domains`) and a domain's `reverse_ns`,
   `reverse_mx` and `company` after it, the answer's order (Uman: "put it where
-  it belongs, dont worry for now about backwards compat"). Ask again for the
-  next field, offering the answer's order first, rather than place it by any of
-  these. 1.11.0 put an
+  it belongs, dont worry for now about backwards compat"), and 2.2.0 put
+  `is_ispproxy` after `is_mobproxy` and `ispproxy.*` after `mobproxy.*`, the
+  answer's order, where the other CLI appended them. Place the next field as
+  you would recommend, the answer's order first, never by these alone. 1.11.0 put an
   address's `user_agent.*` before the plan-state flags, moving them three right
   (Uman's choice over appending; the answer only to `--user-agent`, sent with
   every address of a run and keying its cache entry: `entryKey`).
@@ -85,26 +86,26 @@ describes and downloads the databases.
   `app-E.internetdata.io`, and an `api`-labeled host keeps the sibling shape.
   `cmd_signup_test.go` pins it.
 
-## Channel state (2026-12-04, v2.1.1)
+## Channel state (2026-12-05, v2.2.0)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `2.1.1` and `latest`) and apt were each verified serving
-2.1.1, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
+anonymous pull, `2.2.0` and `latest`) and apt were each verified serving
+2.2.0, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
 module path moved to `/v2` with the major, as Go requires. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 2.1.1 that way. Its index lists all 41
-versions, 1.0.0 to 2.1.1. The tap's formula names 2.1.1 with the release's own
+`signed-by`; a fresh bookworm installed 2.2.0 that way. Its index lists all 42
+versions, 1.0.0 to 2.2.0. The tap's formula names 2.2.0 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
-stages only `Formula/`. Chocolatey approved every version through 2.1.0, with
+stages only `Formula/`. Chocolatey approved every version through 2.1.1, with
 no human since 1.3.0, as a trusted package. winget took its first version, 1.4.7 as `InternetData.CLI`, on
 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
 `winget` job, which must go green. The job copies the last merged version's
 locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
-1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota). Every version through 2.1.0 (#496220)
+1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota). Every version through 2.1.1 (#496850)
 merged but 1.8.3, closed as superseded. A `URL-Validation-Error` from a GitHub 503
 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
