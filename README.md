@@ -188,7 +188,7 @@ hostname                  ""
 cap_reached               false
 ```
 
-That is a free key's answer. A paid plan adds the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
+That is a free key's answer. A paid plan adds the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (residential, datacenter, mobile, ISP and public), the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
 
 Private, reserved and documentation addresses are answered locally without a request, so they cost nothing and work offline.
 

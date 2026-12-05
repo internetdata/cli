@@ -37,7 +37,9 @@ const (
 // after is_cdn, and 1.11.0 put user_agent after hosted_domains, so the plan-state
 // flag stays last. 2.0.0 dropped trial_expired, which the API no longer serves.
 // 2.1.0 put reverse_ip before hosted_domains, its deprecated twin, the answer's
-// order, moving user_agent and cap_reached two columns right.
+// order, moving user_agent and cap_reached two columns right, and 2.2.0 put
+// is_ispproxy after is_mobproxy and ispproxy after mobproxy, the answer's order,
+// moving every column after is_mobproxy.
 var Columns = []string{
 	"ip",
 	"is_bogon",
@@ -48,6 +50,7 @@ var Columns = []string{
 	"is_resproxy",
 	"is_dcproxy",
 	"is_mobproxy",
+	"is_ispproxy",
 	"is_pubproxy",
 	"is_hosting",
 	"is_cdn",
@@ -70,6 +73,8 @@ var Columns = []string{
 	"dcproxy.hits", "dcproxy.hits_days_pct", "dcproxy.providers_num",
 	"mobproxy.provider", "mobproxy.provider_name", "mobproxy.first_seen", "mobproxy.last_seen",
 	"mobproxy.hits", "mobproxy.hits_days_pct", "mobproxy.providers_num",
+	"ispproxy.provider", "ispproxy.provider_name", "ispproxy.first_seen", "ispproxy.last_seen",
+	"ispproxy.confidence",
 	"pubproxy.entry", "pubproxy.exit", "pubproxy.protocols", "pubproxy.num_ports", "pubproxy.num_proxies",
 	"pubproxy.last_seen", "pubproxy.last_usable",
 	"hosting.provider", "hosting.provider_name", "hosting.confidence", "hosting.last_seen",
@@ -115,9 +120,9 @@ var Columns = []string{
 
 // Flags are an address's top-level booleans, which is what a summary line shows.
 var Flags = []string{
-	"is_vpn", "is_tor", "is_relay", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_pubproxy",
-	"is_hosting", "is_cdn", "is_bot", "is_anycast", "is_carrier", "is_satellite", "is_ssh", "is_smtp",
-	"is_web", "is_dns_resolver", "is_bittorrent",
+	"is_vpn", "is_tor", "is_relay", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy",
+	"is_pubproxy", "is_hosting", "is_cdn", "is_bot", "is_anycast", "is_carrier", "is_satellite", "is_ssh",
+	"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent",
 }
 
 // Objects are an address's objects, in the order output presents them: each
@@ -126,8 +131,8 @@ var Flags = []string{
 // name and its deprecated one, which every keyed answer carries whole, and the
 // visitor's agent.
 var Objects = []string{
-	"vpn", "tor", "relay", "resproxy", "dcproxy", "mobproxy", "pubproxy", "hosting", "cdn", "bot",
-	"carrier", "satellite", "ssh", "smtp", "dns_resolver", "bittorrent",
+	"vpn", "tor", "relay", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "hosting", "cdn",
+	"bot", "carrier", "satellite", "ssh", "smtp", "dns_resolver", "bittorrent",
 	"location", "asn", "company", "abuse", "whois", "rwhois", "reverse_ip", "hosted_domains",
 	"user_agent",
 }
