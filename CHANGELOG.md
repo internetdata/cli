@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.2.1 - 2026-12-06
+
+### Fixes
+
+- Take sdk-go v3.2.1: sign-in refuses an OAuth answer with a null list entry ([`5f6a74c`](https://github.com/internetdata/cli/commit/5f6a74c11d742a97c0e2ce4689b1e39eef92b4c1))
+
 ## 2.2.0 - 2026-12-05
 
 ### Breaking changes
