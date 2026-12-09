@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.2.2 - 2026-12-09
+
+### Fixes
+
+- Build on Go 1.27.5, which fixes encoding/json, mime and net/http ([`e8ee720`](https://github.com/internetdata/cli/commit/e8ee720a33f8bb467472c4e5b1933e725fb847e7))
+
 ## 2.2.1 - 2026-12-06
 
 ### Fixes
