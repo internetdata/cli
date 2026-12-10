@@ -65,7 +65,13 @@ iwr -useb https://github.com/internetdata/cli/releases/latest/download/windows.p
 ### Docker
 
 ```bash
-docker run --rm ghcr.io/internetdata/cli 146.70.116.130
+docker run --rm -e INTERNETDATA_API_KEY ghcr.io/internetdata/cli 146.70.116.130
+```
+
+A container has no signed-in session, so pass your API key from the environment, and add `-i` to pipe a list in:
+
+```bash
+docker run --rm -i -e INTERNETDATA_API_KEY ghcr.io/internetdata/cli bulk --csv < addresses.txt > answers.csv
 ```
 
 ### Using `go install`
