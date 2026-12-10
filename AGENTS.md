@@ -86,7 +86,7 @@ describes and downloads the databases.
   `app-E.internetdata.io`, and an `api`-labeled host keeps the sibling shape.
   `cmd_signup_test.go` pins it.
 
-## Channel state (2026-12-09, v2.2.2)
+## Channel state (2026-12-10, v2.2.2)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
 anonymous pull, `2.2.2` and `latest`) and apt were each verified serving
@@ -99,14 +99,14 @@ GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `signed-by`; a fresh bookworm installed 2.2.2 that way. Its index lists all 44
 versions, 1.0.0 to 2.2.2. The tap's formula names 2.2.2 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
-stages only `Formula/`. Chocolatey approved every version through 2.2.1, with
-no human since 1.3.0, as a trusted package; 2.2.2 was `Submitted` at the tag. winget took its first version, 1.4.7 as `InternetData.CLI`, on
+stages only `Formula/`. Chocolatey approved every version through 2.2.2, with
+no human since 1.3.0, as a trusted package. winget took its first version, 1.4.7 as `InternetData.CLI`, on
 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
 `winget` job, which must go green. The job copies the last merged version's
 locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
-1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota). Every version through 2.2.1 (#498403)
-merged but 1.8.3, closed as superseded; 2.2.2's is #501379. A `URL-Validation-Error` from a GitHub 503
+1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota). Every version through 2.2.2 (#501379)
+merged but 1.8.3, closed as superseded. A `URL-Validation-Error` from a GitHub 503
 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
