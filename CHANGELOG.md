@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.3.0 - 2026-12-12
+
+### Breaking changes
+
+- Take sdk-go v3.4.0: a domain's ip_ranges.domains ([`de7362a`](https://github.com/internetdata/cli/commit/de7362a084bce21392021c336cdd0c321cadf274))
+
 ## 2.2.2 - 2026-12-09
 
 ### Fixes

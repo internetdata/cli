@@ -6,7 +6,7 @@
 
 set -e
 
-VSN="${VSN:-2.2.2}"
+VSN="${VSN:-2.3.0}"
 
 # Go 1.27 builds the release and needs macOS 13 Ventura.
 os="$(sw_vers -productVersion 2>/dev/null || true)"
