@@ -167,7 +167,8 @@ var ASNColumns = []string{
 // backlinks.domains, moving the ranges and the disposable detail four columns
 // right, and 2.1.0 put reverse_ip before cohosted_domains, its deprecated twin,
 // and reverse_ns, reverse_mx and company after it, moving every column from
-// ip_ranges.domain eleven right.
+// ip_ranges.domain eleven right; 2.3.0 put ip_ranges.domains after
+// ip_ranges.ipv4, moving ip_ranges.ranges and every column after it one right.
 var DomainColumns = []string{
 	"domain", "is_registered", "is_disposable", "has_a", "has_aaaa", "has_mx", "has_ns", "has_cname",
 	"dns.a", "dns.aaaa", "dns.mx", "dns.ns", "dns.cname",
@@ -177,7 +178,8 @@ var DomainColumns = []string{
 	"reverse_ns.total", "reverse_ns.domains",
 	"reverse_mx.total", "reverse_mx.domains",
 	"company.name", "company.domain", "company.type", "company.country",
-	"ip_ranges.domain", "ip_ranges.redirects_to", "ip_ranges.total", "ip_ranges.ipv4", "ip_ranges.ranges",
+	"ip_ranges.domain", "ip_ranges.redirects_to", "ip_ranges.total", "ip_ranges.ipv4", "ip_ranges.domains",
+	"ip_ranges.ranges",
 	"disposable.confidence", "disposable.providers", "disposable.first_seen", "disposable.last_seen",
 	"web.url", "web.title", "web.description", "web.last_seen", "web.links.total", "web.links.hosts",
 	"redirects.total", "redirects.domains",
