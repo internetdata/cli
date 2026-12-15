@@ -62,8 +62,9 @@ Description:
   If no browser opens, both URLs are printed.
 
   A free account's key answers where an address is, its AS and hostname, and
-  whether it is a Tor exit, a relay or anycast, on its organization's quota,
-  and a paid plan answers every field.
+  whether it is a Tor exit, a relay or anycast, on its organization's quota. A
+  paid plan answers more fields, at the volume you need:
+  https://internetdata.io/pricing
 
 Options:
   --no-browser

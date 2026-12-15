@@ -31,7 +31,8 @@ Description:
 
   A free account's key answers where an address is, its AS and hostname, and
   whether it is a Tor exit, a relay or anycast, on its organization's quota. A
-  paid plan answers every field and looks addresses up in batches.
+  paid plan answers more fields, at the volume you need, and looks addresses up
+  in batches: https://internetdata.io/pricing
 
 Examples:
   # One address, one AS, one domain.
@@ -80,10 +81,9 @@ Options:
     --retries <n>
       retries per request.
     --user-agent <agent>
-      a visitor's User-Agent, sent with every address. On a paid plan, or in a
-      free key's answers with every field, each answer's user_agent then names
-      the agent, its kind, and whether this address bears it out: verified,
-      spoofed, unverifiable or not_bot.
+      a visitor's User-Agent, sent with every address. On a plan that includes
+      it, each answer's user_agent then names the agent, its kind, and whether
+      this address bears it out: verified, spoofed, unverifiable or not_bot.
     --version, -v, --vsn
       print the version.
     --help, -h

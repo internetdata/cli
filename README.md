@@ -11,7 +11,7 @@ Look up what every InternetData database says about an IP address - where it is,
 
 ## Getting Started
 
-Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers all our data fields and looks addresses up in batches of up to 1,000. See the [plans](https://internetdata.io/pricing).
+Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers more fields, at the volume you need, and looks addresses up in batches of up to 1,000. See [pricing](https://internetdata.io/pricing).
 
 ### macOS
 
@@ -194,7 +194,7 @@ hostname                  ""
 cap_reached               false
 ```
 
-That is a free key's answer. A paid plan adds the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (residential, datacenter, mobile, ISP and public), the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
+That is a free key's answer. A paid plan adds some or all of the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (residential, datacenter, mobile, ISP and public), the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
 
 Private, reserved and documentation addresses are answered locally without a request, so they cost nothing and work offline.
 
@@ -221,7 +221,7 @@ has_cname      false
 cap_reached    false
 ```
 
-Every plan answers an AS's registration, and whether a domain is registered and which record types it has. A paid plan adds the AS's whois record, the prefixes it announces, its rank, upstreams, peers and downstreams and the domains it hosts, and the domain's records, the network on each of its addresses, the other domains on its first, the domains sharing its name servers or its mail servers, the company behind it, its organization's IP ranges, `is_disposable`, its home page and the domains redirecting or linking to it. Each is one request, never cached or batched, and is typed as an argument: a list, piped or in a file, is read for addresses. An AS or a domain beside addresses is answered after them.
+Every plan answers an AS's registration, and whether a domain is registered and which record types it has. A paid plan adds some or all of the AS's whois record, the prefixes it announces, its rank, upstreams, peers and downstreams and the domains it hosts, and the domain's records, the network on each of its addresses, the other domains on its first, the domains sharing its name servers or its mail servers, the company behind it, its organization's IP ranges, `is_disposable`, its home page and the domains redirecting or linking to it. Each is one request, never cached or batched, and is typed as an argument: a list, piped or in a file, is read for addresses. An AS or a domain beside addresses is answered after them.
 
 ### Piping
 
@@ -272,7 +272,7 @@ Output formats are `--pretty`, `--json`, `--jsonl`, `--csv` and `--yaml`. A CSV 
 
 ### Crawler verification
 
-`--user-agent` sends a visitor's User-Agent with every address, and on a paid plan each answer's `user_agent` names the agent, its kind, and whether this address bears it out: `verified`, `spoofed`, `unverifiable` or `not_bot`. So a request claiming to be Googlebot can be checked against the address it came from:
+`--user-agent` sends a visitor's User-Agent with every address, and on a plan that includes it each answer's `user_agent` names the agent, its kind, and whether this address bears it out: `verified`, `spoofed`, `unverifiable` or `not_bot`. So a request claiming to be Googlebot can be checked against the address it came from:
 
 ```console
 $ internetdata bulk 66.249.66.1 146.70.116.130 -f ip,user_agent --csv \
@@ -327,8 +327,8 @@ from         session default
 api          https://api.internetdata.io
 org          85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61
 
-plan         Data
-fields       max tier
+plan         <your plan>
+fields       <its field tier> tier
 
 used         412,908 of 1,000,000
              [################                        ] 41.3%
@@ -414,7 +414,7 @@ How much you get back per lookup depends on the plan behind your key. See the [p
 
 Every answer to a key carries `cap_reached`, which is `false`: past your organization's quota a lookup is refused rather than answered with fewer fields, as [Exit status](#exit-status) describes.
 
-A lookup sent with `--user-agent` gets `user_agent` on a paid plan: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `cap_reached` stays last in an address's CSV. They're empty for a lookup sent without one.
+A lookup sent with `--user-agent` gets `user_agent` on a paid plan that includes it: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `cap_reached` stays last in an address's CSV. They're empty for a lookup sent without one.
 
 ## Caching
 
