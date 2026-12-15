@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.3.1 - 2026-12-15
+
+### Fixes
+
+- Say a paid plan answers more fields, not every field ([`05f3e70`](https://github.com/internetdata/cli/commit/05f3e70ce4a35a40e10299ebafd4e4c3fbc2e0ff))
+
 ## 2.3.0 - 2026-12-12
 
 ### Breaking changes
