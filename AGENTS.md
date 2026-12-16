@@ -33,8 +33,9 @@ describes and downloads the databases.
   `reverse_mx` and `company` after it, the answer's order (Uman: "put it where
   it belongs, dont worry for now about backwards compat"), and 2.2.0 put
   `is_ispproxy` after `is_mobproxy` and `ispproxy.*` after `mobproxy.*`, the
-  answer's order, where the other CLI appended them, and 2.3.0 a domain's
-  `ip_ranges.domains` after `ip_ranges.ipv4`. Place the next field as
+  answer's order, where the other CLI appended them, 2.3.0 a domain's
+  `ip_ranges.domains` after `ip_ranges.ipv4`, and 2.4.0 `is_place` after
+  `is_bittorrent` and `place.*` after `bittorrent.*`. Place the next field as
   you would recommend, the answer's order first, never by these alone. 1.11.0 put an
   address's `user_agent.*` before the plan-state flags, moving them three right
   (Uman's choice over appending; the answer only to `--user-agent`, sent with

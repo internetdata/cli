@@ -507,6 +507,48 @@ func TestPrettyTellsAnEmptyStringFromAnEmptyObject(t *testing.T) {
 	}
 }
 
+// A place prints its kind, its name and an airport's code on lines of their own,
+// after the flags and the other detail objects and before the location, the
+// answer's order. A point the place has none for is null, which the SDK reads as
+// no point, so it prints no line.
+func TestPrettyListsAPlace(t *testing.T) {
+	var answer internetdata.Result
+	body := `{"ip":"192.0.2.1","is_bittorrent":false,"is_place":true,"bittorrent":{},` +
+		`"place":{"category":"airport","name":"Vienna International Airport","brand":"","latitude":null,` +
+		`"longitude":null,"city":"Schwechat","country":"AT","iata":"VIE","confidence":"high"},` +
+		`"location":{"country":"AT"}}`
+	if err := json.Unmarshal([]byte(body), &answer); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	w := NewWriter(&out, FormatPretty, Opts{})
+	if err := w.Write(KindAddress, answer.IP, &answer); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	var names []string
+	values := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
+		name, value, _ := strings.Cut(line, " ")
+		values[name] = strings.TrimSpace(value)
+		family, _, _ := strings.Cut(name, ".")
+		if strings.HasSuffix(family, "bittorrent") || strings.HasSuffix(family, "place") ||
+			name == "location.continent" {
+			names = append(names, name)
+		}
+	}
+	want := []string{
+		"is_bittorrent", "is_place", "bittorrent", "place.category", "place.name", "place.brand",
+		"place.city", "place.country", "place.iata", "place.confidence", "location.continent",
+	}
+	if !slices.Equal(names, want) {
+		t.Errorf("got %v\nwant %v", names, want)
+	}
+	if values["place.category"] != "airport" || values["place.iata"] != "VIE" {
+		t.Errorf("place.category = %q, place.iata = %q\n%s", values["place.category"], values["place.iata"], got)
+	}
+}
+
 func TestPrettyShowAbsent(t *testing.T) {
 	got := render(t, FormatPretty, Opts{ShowAbsent: true}, unlimitedAnswer)
 	if !strings.Contains(got, "is_vpn") {

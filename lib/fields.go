@@ -39,7 +39,9 @@ const (
 // 2.1.0 put reverse_ip before hosted_domains, its deprecated twin, the answer's
 // order, moving user_agent and cap_reached two columns right, and 2.2.0 put
 // is_ispproxy after is_mobproxy and ispproxy after mobproxy, the answer's order,
-// moving every column after is_mobproxy.
+// moving every column after is_mobproxy; 2.4.0 put is_place after is_bittorrent
+// and place after bittorrent, the answer's order, moving every column after
+// is_bittorrent.
 var Columns = []string{
 	"ip",
 	"is_bogon",
@@ -63,6 +65,7 @@ var Columns = []string{
 	"is_web",
 	"is_dns_resolver",
 	"is_bittorrent",
+	"is_place",
 
 	"vpn.provider", "vpn.provider_name", "vpn.confidence", "vpn.last_seen",
 	"tor.provider", "tor.provider_name", "tor.confidence", "tor.last_seen",
@@ -92,6 +95,8 @@ var Columns = []string{
 	"bittorrent.verified", "bittorrent.id_matches_ip", "bittorrent.first_seen", "bittorrent.last_seen",
 	"bittorrent.last_reachable", "bittorrent.days_seen", "bittorrent.num_ports",
 	"bittorrent.peak_num_ports", "bittorrent.indexer", "bittorrent.clients",
+	"place.category", "place.name", "place.brand", "place.latitude", "place.longitude", "place.city",
+	"place.country", "place.iata", "place.confidence",
 
 	"location.continent", "location.continent_name", "location.country", "location.country_name",
 	"location.timezone", "location.currency_code", "location.currency_name", "location.currency_symbol",
@@ -122,7 +127,7 @@ var Columns = []string{
 var Flags = []string{
 	"is_vpn", "is_tor", "is_relay", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy",
 	"is_pubproxy", "is_hosting", "is_cdn", "is_bot", "is_anycast", "is_carrier", "is_satellite", "is_ssh",
-	"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent",
+	"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent", "is_place",
 }
 
 // Objects are an address's objects, in the order output presents them: each
@@ -133,7 +138,7 @@ var Flags = []string{
 var Objects = []string{
 	"vpn", "tor", "relay", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "hosting", "cdn",
 	"bot", "carrier", "satellite", "ssh", "smtp", "dns_resolver", "bittorrent",
-	"location", "asn", "company", "abuse", "whois", "rwhois", "reverse_ip", "hosted_domains",
+	"place", "location", "asn", "company", "abuse", "whois", "rwhois", "reverse_ip", "hosted_domains",
 	"user_agent",
 }
 
