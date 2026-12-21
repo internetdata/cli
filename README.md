@@ -1,9 +1,9 @@
-# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/) InternetData CLI
+# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cli) InternetData CLI
 
 [![release](https://img.shields.io/github/v/release/internetdata/cli)](https://github.com/internetdata/cli/releases)
 [![license](https://img.shields.io/github/license/internetdata/cli)](LICENSE)
 
-The official command line interface for the [InternetData](https://internetdata.io) API.
+The official command line interface for the [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cli) API.
 
 Look up what every InternetData database says about an IP address - where it is, the AS and company behind it, its abuse contact, whether it is a VPN, a proxy, a Tor exit, a relay, a bot, or a hosting, CDN, carrier or satellite network, and what it runs - one address at a time or a few million, look up an AS or a domain, and download the databases.
 
@@ -11,7 +11,7 @@ Look up what every InternetData database says about an IP address - where it is,
 
 ## Getting Started
 
-Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers more fields, at the volume you need, and looks addresses up in batches of up to 1,000. See [pricing](https://internetdata.io/pricing).
+Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers more fields, at the volume you need, and looks addresses up in batches of up to 1,000. See [pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cli).
 
 ### macOS
 
@@ -408,7 +408,7 @@ Note that as long as the `COMP_LINE` environment variable is provided to the bin
 
 ## Data
 
-How much you get back per lookup depends on the plan behind your key. See the [plans](https://internetdata.io/pricing) for what each includes. The examples in this document use a free key.
+How much you get back per lookup depends on the plan behind your key. See the [plans](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cli) for what each includes. The examples in this document use a free key.
 
 **A field your plan does not include is missing from the answer, not `false`.** `is_vpn` absent means it is not in your plan; `is_vpn: false` means we checked and it is not a VPN. The readable output prints only what you were served; CSV writes an empty cell for absent and the literal `false` for false. `--show-absent` renders the lot.
 
@@ -458,7 +458,7 @@ There are official InternetData client libraries available for many languages in
 
 Geolocation, anonymity, ownership, network, service and domain data for any IP address, AS or domain, by API or as databases you download.
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cli)
 
 ## License
 
