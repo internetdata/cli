@@ -6,7 +6,8 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 ### Fixes
 
-- Keep shell completion working after a Homebrew upgrade. If you installed it from Homebrew on an older version, run `internetdata completion uninstall`, then `internetdata completion install`, once ([`0d8aeab`](https://github.com/internetdata/cli/commit/0d8aeaba6c58689c9c69238d5aa49becbe469690))
+- Keep shell completion working after a Homebrew upgrade ([`0d8aeab`](https://github.com/internetdata/cli/commit/0d8aeaba6c58689c9c69238d5aa49becbe469690))
+- After a Homebrew upgrade, run completion install once more; in fish, delete `~/.config/fish/completions/internetdata.fish` first ([`013bdaa`](https://github.com/internetdata/cli/commit/013bdaa7bea6ca89468e33b78a6977c679b11b33))
 - Say a Tor node, not a Tor exit ([`48569b0`](https://github.com/internetdata/cli/commit/48569b0d1b2bd4eeec0e836a4027a41f16198fdc))
 
 ## 2.4.0 - 2026-12-16
