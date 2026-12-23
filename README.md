@@ -385,6 +385,8 @@ internetdata completion install
 
 Start a new shell afterwards to pick it up.
 
+Installed with Homebrew, and ran this on a version before 2.4.1? After you upgrade, run `internetdata completion uninstall`, then `internetdata completion install`, once. Older versions pointed your shell at a file that `brew upgrade` deletes, so pressing Tab prints `No such file or directory`.
+
 If you want to customize the installation (for example when the auto-installation does not work as expected), you can request the completion line for each shell instead:
 
 ```bash
