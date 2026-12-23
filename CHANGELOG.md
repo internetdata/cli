@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.4.1 - 2026-12-23
+
+### Fixes
+
+- Keep shell completion working after a Homebrew upgrade. If you installed it from Homebrew on an older version, run `internetdata completion uninstall`, then `internetdata completion install`, once ([`0d8aeab`](https://github.com/internetdata/cli/commit/0d8aeaba6c58689c9c69238d5aa49becbe469690))
+- Say a Tor node, not a Tor exit ([`48569b0`](https://github.com/internetdata/cli/commit/48569b0d1b2bd4eeec0e836a4027a41f16198fdc))
+
 ## 2.4.0 - 2026-12-16
 
 ### Breaking changes
