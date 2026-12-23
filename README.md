@@ -5,13 +5,13 @@
 
 The official command line interface for the [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=cli) API.
 
-Look up what every InternetData database says about an IP address - where it is, the AS and company behind it, its abuse contact, whether it is a VPN, a proxy, a Tor exit, a relay, a bot, or a hosting, CDN, carrier or satellite network, and what it runs - one address at a time or a few million, look up an AS or a domain, and download the databases.
+Look up what every InternetData database says about an IP address - where it is, the AS and company behind it, its abuse contact, whether it is a VPN, a proxy, a Tor node, a relay, a bot, or a hosting, CDN, carrier or satellite network, and what it runs - one address at a time or a few million, look up an AS or a domain, and download the databases.
 
 ![The CLI looking up one address, then an AS, then a list of four piped in as CSV](https://raw.githubusercontent.com/internetdata/cli/main/assets/demo.gif)
 
 ## Getting Started
 
-Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor exit, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers more fields, at the volume you need, and looks addresses up in batches of up to 1,000. See [pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cli).
+Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor node, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers more fields, at the volume you need, and looks addresses up in batches of up to 1,000. See [pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cli).
 
 ### macOS
 

@@ -71,7 +71,7 @@ func cmdWhoami() error {
 		fmt.Println("not authenticated")
 		fmt.Printf("\nRun `%s login` to use a key, or `%s signup` to create a free account.\n", progBase, progBase)
 		fmt.Println("A free key answers an address's location, AS and hostname, and whether it is a")
-		fmt.Println("Tor exit, a relay or anycast, on its organization's quota. A paid plan answers")
+		fmt.Println("Tor node, a relay or anycast, on its organization's quota. A paid plan answers")
 		fmt.Println("more fields, at the volume you need: https://internetdata.io/pricing")
 		return nil
 	}

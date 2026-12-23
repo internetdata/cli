@@ -16,7 +16,7 @@ func printHelpDefault() {
 Description:
   Look up what every InternetData database says about an address: where it is,
   the AS and company behind it, its abuse contact, whether it is a VPN, a proxy,
-  a Tor exit, a relay, a hosting, CDN, carrier or satellite network, and what it
+  a Tor node, a relay, a hosting, CDN, carrier or satellite network, and what it
   runs. An AS (AS15169) or a domain (example.com) is looked up the same way.
 
   Addresses, CIDRs, ranges and file paths are all accepted, in any mix, from
@@ -30,7 +30,7 @@ Description:
   resets, which fails the command the same way.
 
   A free account's key answers where an address is, its AS and hostname, and
-  whether it is a Tor exit, a relay or anycast, on its organization's quota. A
+  whether it is a Tor node, a relay or anycast, on its organization's quota. A
   paid plan answers more fields, at the volume you need, and looks addresses up
   in batches: https://internetdata.io/pricing
 

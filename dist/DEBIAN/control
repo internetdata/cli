@@ -7,6 +7,6 @@ Maintainer: Mslm Dev <support@internetdata.io>
 Homepage: https://internetdata.io
 Description: Official CLI for the InternetData API
  Look up what an IP address is - where it is, the AS and company behind it,
- and whether it is a VPN, a proxy, a Tor exit, a relay, or a hosting, CDN,
+ and whether it is a VPN, a proxy, a Tor node, a relay, or a hosting, CDN,
  carrier or satellite network - one address at a time or in bulk, look up an AS
  or a domain, and download the databases.
