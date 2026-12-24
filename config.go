@@ -256,10 +256,10 @@ func (c Config) ActiveSessionName() string {
 
 // ResolveKey is the API key to present, and where it came from.
 //
-// The order is deliberate: an explicit flag beats the environment, which beats
-// stored state, and no key at all is a valid answer rather than an error - a
-// lookup needs none. A command that genuinely requires one says so itself,
-// with a message naming how to get one.
+// The order is deliberate: an explicit flag, --key or --session, beats the
+// environment, which beats stored state, and no key at all is a valid answer
+// rather than an error - a lookup needs none. A command that genuinely requires
+// one says so itself, with a message naming how to get one.
 //
 // A key given for one run is trimmed, as login trims what it stores: it goes
 // out as a header value, and the CR a key file saved on Windows leaves behind
@@ -267,6 +267,9 @@ func (c Config) ActiveSessionName() string {
 func (c Config) ResolveKey() (key string, source string) {
 	if key := strings.TrimSpace(fKey); key != "" {
 		return key, "--key"
+	}
+	if s := c.Sessions[fSession]; s != nil && s.Key != "" {
+		return s.Key, "session " + fSession
 	}
 	if key := strings.TrimSpace(os.Getenv("INTERNETDATA_API_KEY")); key != "" {
 		return key, "INTERNETDATA_API_KEY"
@@ -277,10 +280,26 @@ func (c Config) ResolveKey() (key string, source string) {
 	return "", "unauthenticated"
 }
 
+// checkNamedSession refuses a --session that names nothing stored, which would
+// otherwise look up on another credential, or on none, without a word. --key
+// needs no session: `login --key` names the one it is about to store.
+func (c Config) checkNamedSession() error {
+	if fSession == "" || c.Sessions[fSession] != nil || strings.TrimSpace(fKey) != "" {
+		return nil
+	}
+	return fmt.Errorf("no session named %q; `%s session list` shows what there is", fSession, progBase)
+}
+
 // ResolveBaseURL is the API to talk to. An empty string means the SDK default.
+//
+// A session --session names brings its own API ahead of the environment's, as
+// it brings its key: that key is for that API, and no other should be sent it.
 func (c Config) ResolveBaseURL() string {
 	if fBaseURL != "" {
 		return fBaseURL
+	}
+	if s := c.Sessions[fSession]; s != nil && s.BaseURL != "" {
+		return s.BaseURL
 	}
 	if env := os.Getenv("INTERNETDATA_BASE_URL"); env != "" {
 		return env

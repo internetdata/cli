@@ -71,7 +71,7 @@ Options:
       API key for this run, instead of the stored one. Every account on this
       machine can read it while it runs; prefer INTERNETDATA_API_KEY.
     --session <name>
-      stored session to use for this run.
+      stored session to use for this run, even with INTERNETDATA_API_KEY set.
     --base-url <url>
       API to talk to, instead of the default.
     --nocache
