@@ -264,6 +264,76 @@ func TestAFreePlanKeysRefusedBatchIsLookedUpOneByOne(t *testing.T) {
 	}
 }
 
+// A refused list can still hold answers: a private address's, which the SDK gives itself, and the
+// last of 1,001, alone in a request the free plan answers. Neither may leave the rest refused, nor be
+// asked for again.
+func TestAFreeKeysPartlyRefusedListIsAnsweredInFull(t *testing.T) {
+	var mu sync.Mutex
+	gets := map[string]int{}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			var in struct {
+				IPs []string `json:"ips"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				http.Error(w, `{"error":"unreadable body"}`, http.StatusBadRequest)
+				return
+			}
+			if len(in.IPs) > 1 {
+				w.WriteHeader(http.StatusPaymentRequired)
+				_, _ = fmt.Fprint(w, `{"error":"POST /batch needs a paid plan"}`)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"results": map[string]any{in.IPs[0]: answerFor(in.IPs[0])},
+				"errors":  map[string]any{},
+			})
+			return
+		}
+		ip := strings.TrimPrefix(r.URL.Path, "/")
+		mu.Lock()
+		gets[ip]++
+		mu.Unlock()
+		_ = json.NewEncoder(w).Encode(answerFor(ip))
+	}))
+	t.Cleanup(api.Close)
+	useAPI(t, api.URL, "free-key")
+
+	long := make([]string, 1001)
+	for i := range long {
+		long[i] = fmt.Sprintf("9.1.%d.%d", i/256, i%256)
+	}
+	for _, c := range []struct {
+		name  string
+		addrs []string
+		gets  int
+	}{
+		{"a private address among two public ones", []string{"9.1.0.1", "10.0.0.7", "9.1.0.2"}, 2},
+		{"one address past a full request", long, 1000},
+	} {
+		clear(gets)
+		out, err := captureStdout(t, func() error {
+			return runLookup(t.Context(), c.addrs, lookupOpts{format: lib.FormatJSONL})
+		})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		lines := 0
+		for scanner := bufio.NewScanner(strings.NewReader(out)); scanner.Scan(); lines++ {
+			if strings.Contains(scanner.Text(), `"error"`) {
+				t.Fatalf("%s: unanswered: %s", c.name, scanner.Text())
+			}
+		}
+		if lines != len(c.addrs) {
+			t.Errorf("%s: wrote %d answer(s), want %d", c.name, lines, len(c.addrs))
+		}
+		if len(gets) != c.gets || gets["10.0.0.7"] != 0 {
+			t.Errorf("%s: looked up %d address(es) one by one, want %d", c.name, len(gets), c.gets)
+		}
+	}
+}
+
 // A lookup exits 1 when any address went unanswered, so a refused key or a
 // spent allowance fails a script, and the output stays what it was: every
 // answer, and each failure in place of its address's answer.

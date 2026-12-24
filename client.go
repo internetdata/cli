@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"sync/atomic"
@@ -130,8 +131,8 @@ func basics[T any](r *T, err error) (*T, error) {
 // duplicates collapsed, a failing address carrying its error rather than
 // failing the batch - so nothing here re-implements concurrency. POST /batch
 // needs a paid plan, so without a key each address is its own lookup
-// (lookupEach), and so it is for a key on the free plan, whose batch of more
-// than one address the API answers 402.
+// (lookupEach), and so is each one a batch was refused for, which is what a key
+// on the free plan gets for more than one address.
 //
 // A non-empty agent is a visitor's User-Agent, sent with every address, and an
 // answer is cached for that agent alone.
@@ -168,8 +169,8 @@ func (c *Client) LookupBatch(
 		if answers, err = c.api.LookupBatch(ctx, miss, internetdata.UserAgent(agent)); err != nil {
 			return out, err
 		}
-		if len(miss) > 1 && batchNeedsPaid(answers) {
-			answers = c.lookupEach(ctx, miss, agent)
+		if refused := needPaid(miss, answers); len(refused) > 0 {
+			maps.Copy(answers, c.lookupEach(ctx, refused, agent))
 		}
 	} else {
 		answers = c.lookupEach(ctx, miss, agent)
@@ -234,19 +235,19 @@ func unlessSpent[T any](c *Client, lookup func() (*T, error)) (*T, error) {
 	return r, err
 }
 
-// batchNeedsPaid reports whether the API refused a whole batch as a paid
-// plan's: every address carrying its 402.
-func batchNeedsPaid(answers map[string]internetdata.BatchResult) bool {
-	if len(answers) == 0 {
-		return false
-	}
-	for _, a := range answers {
+// needPaid is the addresses a batch was refused for as a paid plan's, each
+// carrying the API's 402. Judged one by one, since the rest of a refused list
+// can still have answers: a bogon's, which the SDK gives itself, and the last
+// address of 1,001, a request of its own that the free plan answers.
+func needPaid(ips []string, answers map[string]internetdata.BatchResult) []string {
+	var refused []string
+	for _, ip := range ips {
 		var apiErr *internetdata.Error
-		if !errors.As(a.Err, &apiErr) || apiErr.StatusCode != http.StatusPaymentRequired {
-			return false
+		if errors.As(answers[ip].Err, &apiErr) && apiErr.StatusCode == http.StatusPaymentRequired {
+			refused = append(refused, ip)
 		}
 	}
-	return true
+	return refused
 }
 
 // Database is the licensed-database half of the API.
