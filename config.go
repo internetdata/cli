@@ -293,7 +293,9 @@ func (c Config) checkNamedSession() error {
 // ResolveBaseURL is the API to talk to. An empty string means the SDK default.
 //
 // A session --session names brings its own API ahead of the environment's, as
-// it brings its key: that key is for that API, and no other should be sent it.
+// it brings its key, which no other API should be sent. One stored without an
+// address still takes the environment's: login keeps an address only from
+// --base-url, so a session made under the variable has none of its own.
 func (c Config) ResolveBaseURL() string {
 	if fBaseURL != "" {
 		return fBaseURL

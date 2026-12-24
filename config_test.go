@@ -150,6 +150,11 @@ func TestResolveBaseURL(t *testing.T) {
 	if got := cfg.ResolveBaseURL(); got != "https://api.example.com" {
 		t.Errorf("a session named by flag should win over the environment: got %q", got)
 	}
+	// A login under the variable stores no address, and its key is no other API's.
+	cfg.Sessions["alt"].BaseURL = ""
+	if got := cfg.ResolveBaseURL(); got != "https://environment.example" {
+		t.Errorf("a session stored without an address should take the environment's: got %q", got)
+	}
 	fBaseURL = "https://elsewhere.example"
 	if got := cfg.ResolveBaseURL(); got != "https://elsewhere.example" {
 		t.Errorf("flag should win: got %q", got)
