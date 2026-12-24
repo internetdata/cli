@@ -361,7 +361,7 @@ $ internetdata db downloads
 
 Every organization holds a standard license to the Open databases, `bogon_ip_v1` and `tor_ip_v1` among them, which are free under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `db list --json` marks each one `"open": true`.
 
-`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. Downloads are verified against the published sha256 and land through a `.part` file, so an interrupted transfer never leaves a truncated file that reads as a whole database. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
+`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
 
 ## Auto-Completion
 
