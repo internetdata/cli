@@ -13,6 +13,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 - Take sdk-go v3.6.0 ([`ed7ef06`](https://github.com/internetdata/cli/commit/ed7ef06f6c4c7b0b50960373c744fa83c0f8c66d))
 - Keep a download when its checksum can't be asked for again ([`efd5a0a`](https://github.com/internetdata/cli/commit/efd5a0a3f94cebb20b6d8951d838d8eb88515a12))
 - Sign each session out at the API it signed in to ([`0279763`](https://github.com/internetdata/cli/commit/0279763708045875c3537e0dd3a47cecd6d591cc))
+- Keep each key and sign-in at its own session's API ([`a3ea1de`](https://github.com/internetdata/cli/commit/a3ea1de1b104565e0dd945668269b66735a62ba4))
 
 ## 2.4.1 - 2026-12-23
 
