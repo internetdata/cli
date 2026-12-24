@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.5.0 - 2026-12-24
+
+### Fixes
+
+- Answer a free key's whole list when part of it was answered already ([`9904fad`](https://github.com/internetdata/cli/commit/9904fad68a236f30390f0971cc0440edddddba6b))
+- Use the session --session names, even with INTERNETDATA_API_KEY set ([`85fe46a`](https://github.com/internetdata/cli/commit/85fe46a059e0584a98e010f1c34e063a81458c88))
+- Check a database download before it replaces the file already there ([`cdc0593`](https://github.com/internetdata/cli/commit/cdc0593264c15da7f19d2824db1ed8b63469b977))
+- Repair every shell's completion when completion install runs again ([`7cde2de`](https://github.com/internetdata/cli/commit/7cde2decace050d8025fa97ae963aa64f5957636))
+- Take sdk-go v3.6.0 ([`ed7ef06`](https://github.com/internetdata/cli/commit/ed7ef06f6c4c7b0b50960373c744fa83c0f8c66d))
+- Keep a download when its checksum can't be asked for again ([`efd5a0a`](https://github.com/internetdata/cli/commit/efd5a0a3f94cebb20b6d8951d838d8eb88515a12))
+- Sign each session out at the API it signed in to ([`0279763`](https://github.com/internetdata/cli/commit/0279763708045875c3537e0dd3a47cecd6d591cc))
+
 ## 2.4.1 - 2026-12-23
 
 ### Fixes
