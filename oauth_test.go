@@ -121,7 +121,7 @@ func TestSignInRefusals(t *testing.T) {
 		return err
 	}
 	revoke := func(ctx context.Context) error {
-		return revokeToken(ctx, "mo_rt_x")
+		return revokeToken(ctx, authBaseURL(), "mo_rt_x")
 	}
 	tests := []struct {
 		name   string

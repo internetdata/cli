@@ -49,7 +49,7 @@ func authBaseURL() string {
 
 // startDeviceAuth asks the authorization server to begin a flow.
 func startDeviceAuth(ctx context.Context) (*internetdata.DeviceAuthorization, error) {
-	oauth, err := signInAPI()
+	oauth, err := signInAPI(authBaseURL())
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func startDeviceAuth(ctx context.Context) (*internetdata.DeviceAuthorization, er
 func pollForToken(
 	ctx context.Context, dev *internetdata.DeviceAuthorization,
 ) (*internetdata.TokenResponse, error) {
-	oauth, err := signInAPI()
+	oauth, err := signInAPI(authBaseURL())
 	if err != nil {
 		return nil, err
 	}
@@ -81,26 +81,26 @@ func pollForToken(
 	return tok, err
 }
 
-// revokeToken tells the server to forget a credential.
+// revokeToken tells the server at base to forget a credential.
 //
 // Best-effort by design, and the caller ignores the error: `logout` must always
 // succeed locally. A machine that is offline, or whose token has already
 // expired, still needs its stored credential gone - refusing to log out because
 // the network is down would be the wrong answer to "remove this from my laptop".
-func revokeToken(ctx context.Context, token string) error {
-	oauth, err := signInAPI()
+func revokeToken(ctx context.Context, base, token string) error {
+	oauth, err := signInAPI(base)
 	if err != nil {
 		return err
 	}
 	return oauth.Revoke(ctx, clientID, token)
 }
 
-// signInAPI is a keyless client aimed at this session's deployment. The SDK
-// keeps any key off these requests regardless; there is simply none to give.
-func signInAPI() (*internetdata.OauthAPI, error) {
+// signInAPI is a keyless client aimed at one deployment's API. The SDK keeps any
+// key off these requests regardless; there is simply none to give.
+func signInAPI(base string) (*internetdata.OauthAPI, error) {
 	client, err := internetdata.New(
 		internetdata.WithHTTPClient(namedHTTPClient()),
-		internetdata.WithBaseURL(authBaseURL()),
+		internetdata.WithBaseURL(base),
 		internetdata.WithRetries(resolveRetries()),
 	)
 	if err != nil {
