@@ -3,11 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
-	"strings"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v3"
 	"github.com/spf13/pflag"
 )
 
@@ -106,17 +103,11 @@ func revokeSession(s *Session) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = revokeToken(ctx, revokeBaseURL(s), s.RefreshToken)
-}
-
-// revokeBaseURL is the API s signed in at, the only server its refresh token
-// means anything to. Never the session in use's address, which is what
-// ResolveBaseURL falls back on: --all forgets sessions of other deployments.
-func revokeBaseURL(s *Session) string {
-	for _, base := range []string{s.BaseURL, fBaseURL, os.Getenv("INTERNETDATA_BASE_URL")} {
-		if base != "" {
-			return strings.TrimSuffix(base, "/")
-		}
+	// Only the deployment that issued the token can revoke it, and no other
+	// should be sent it.
+	base := s.BaseURL
+	if base == "" {
+		base = gConfig.sessionBaseURL("")
 	}
-	return internetdata.DefaultBaseURL
+	_ = revokeToken(ctx, base, s.RefreshToken)
 }

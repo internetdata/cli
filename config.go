@@ -290,26 +290,38 @@ func (c Config) checkNamedSession() error {
 	return fmt.Errorf("no session named %q; `%s session list` shows what there is", fSession, progBase)
 }
 
-// ResolveBaseURL is the API to talk to. An empty string means the SDK default.
+// ResolveBaseURL is the API a lookup goes to. An empty string means the SDK
+// default.
 //
-// A session --session names brings its own API ahead of the environment's, as
-// it brings its key, which no other API should be sent. One stored without an
-// address still takes the environment's: login keeps an address only from
-// --base-url, so a session made under the variable has none of its own.
+// The active session's API is only for its own key, never for one from --key or
+// the environment, which would hand that key to another host. A session
+// --session names lends its API to any key, since both were asked for by name.
 func (c Config) ResolveBaseURL() string {
+	name := c.ActiveSessionName()
+	if key, _ := c.ResolveKey(); key != "" && (c.Sessions[name] == nil || c.Sessions[name].Key != key) {
+		name = fSession
+	}
+	return c.sessionBaseURL(name)
+}
+
+// sessionBaseURL is the API the named session's key is used at, whatever key
+// this run has: where to sign in to it, and to check a key it is to hold. The
+// environment beats a session's own API as it beats its key, unless --session
+// named it. A session with no API of its own takes the environment's even then:
+// login keeps an address only from --base-url, so one made under the variable
+// has none.
+func (c Config) sessionBaseURL(name string) string {
 	if fBaseURL != "" {
 		return fBaseURL
 	}
-	if s := c.Sessions[fSession]; s != nil && s.BaseURL != "" {
-		return s.BaseURL
+	own := ""
+	if s := c.Sessions[name]; s != nil {
+		own = s.BaseURL
 	}
-	if env := os.Getenv("INTERNETDATA_BASE_URL"); env != "" {
+	if env := os.Getenv("INTERNETDATA_BASE_URL"); env != "" && (fSession == "" || own == "") {
 		return env
 	}
-	if s := c.ActiveSession(); s != nil {
-		return s.BaseURL
-	}
-	return ""
+	return own
 }
 
 // touchSession records that the active session's key is in use, for the LAST

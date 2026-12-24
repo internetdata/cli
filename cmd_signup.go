@@ -21,9 +21,8 @@ import (
 // no `api` label to swap for `app`: the apex's console is `app.` on it, and a
 // deployment leading the host moves behind `app-`. The same rule as the
 // authorization server's own hand-off to the console.
-func signupURL() string {
+func signupURL(base string) string {
 	const prod = "https://app.internetdata.io/auth/signup"
-	base := gConfig.ResolveBaseURL()
 	if base == "" {
 		return prod
 	}
@@ -85,7 +84,11 @@ func cmdSignup() error {
 		return nil
 	}
 
-	url := signupURL()
+	name := fSession
+	if name == "" {
+		name = defaultSession
+	}
+	url := signupURL(gConfig.sessionBaseURL(name))
 	opened := false
 	if !fNoBrowser {
 		// Errors are ignored on purpose: a headless machine has no browser, and

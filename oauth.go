@@ -40,16 +40,17 @@ const loginScopes = "account.read apikeys.read apikeys.reveal"
 // becoming `<env>.`, and any other host used as given. So the derivation is the
 // SDK's alone, and a session pointed at another deployment authenticates
 // against that deployment without this program rewriting a host of its own.
-func authBaseURL() string {
-	if base := gConfig.ResolveBaseURL(); base != "" {
+func authBaseURL(base string) string {
+	if base != "" {
 		return strings.TrimSuffix(base, "/")
 	}
 	return internetdata.DefaultBaseURL
 }
 
-// startDeviceAuth asks the authorization server to begin a flow.
-func startDeviceAuth(ctx context.Context) (*internetdata.DeviceAuthorization, error) {
-	oauth, err := signInAPI(authBaseURL())
+// startDeviceAuth asks the authorization server of the API at base to begin a
+// flow.
+func startDeviceAuth(ctx context.Context, base string) (*internetdata.DeviceAuthorization, error) {
+	oauth, err := signInAPI(base)
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +66,9 @@ func startDeviceAuth(ctx context.Context) (*internetdata.DeviceAuthorization, er
 // pollForToken waits for the human to approve, then returns the tokens. The SDK
 // keeps the server's interval, widened for good by each slow_down.
 func pollForToken(
-	ctx context.Context, dev *internetdata.DeviceAuthorization,
+	ctx context.Context, base string, dev *internetdata.DeviceAuthorization,
 ) (*internetdata.TokenResponse, error) {
-	oauth, err := signInAPI(authBaseURL())
+	oauth, err := signInAPI(base)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +101,7 @@ func revokeToken(ctx context.Context, base, token string) error {
 func signInAPI(base string) (*internetdata.OauthAPI, error) {
 	client, err := internetdata.New(
 		internetdata.WithHTTPClient(namedHTTPClient()),
-		internetdata.WithBaseURL(base),
+		internetdata.WithBaseURL(authBaseURL(base)),
 		internetdata.WithRetries(resolveRetries()),
 	)
 	if err != nil {

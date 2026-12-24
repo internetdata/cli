@@ -316,7 +316,7 @@ $ internetdata --session work 146.70.116.130    # one command, without switching
 
 `--base-url` points a session at another deployment of the API; a session without one talks to `https://api.internetdata.io`, and signs in at `https://internetdata.io`.
 
-A key can also come from `--key` or the `INTERNETDATA_API_KEY` environment variable. `--key` always wins, then a session you name with `--session`, which must be one you have stored. Without either flag, the variable wins over your sessions. The `from` line of `whoami` says which key is in use.
+A key can also come from `--key` or the `INTERNETDATA_API_KEY` environment variable. `--key` always wins, then a session you name with `--session`, which must be one you have stored. Without either flag, the variable wins over your sessions. The `from` and `api` lines of `whoami` say which key is in use, and where it is sent: a key from `--key` or the variable goes to `https://api.internetdata.io`, not to the API of the session in use, unless you add `--session` or `--base-url`.
 
 The config file is written `0600` inside a `0700` directory.
 

@@ -38,14 +38,7 @@ func TestAuthBaseURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			saveFlag, saveCfg := fBaseURL, gConfig
-			// ResolveBaseURL reads the flag first, which is the precedence a
-			// `--base-url` on the command line relies on.
-			fBaseURL = tt.base
-			gConfig = Config{Sessions: map[string]*Session{}}
-			defer func() { fBaseURL, gConfig = saveFlag, saveCfg }()
-
-			if got := authBaseURL(); got != tt.want {
+			if got := authBaseURL(tt.base); got != tt.want {
 				t.Errorf("authBaseURL() = %q, want %q", got, tt.want)
 			}
 		})
@@ -78,7 +71,7 @@ func TestSignInGoesToTheApexAndTheRestToTheAPIHost(t *testing.T) {
 	t.Cleanup(func() { gConfig, fBaseURL, fRetries = savedConfig, savedBaseURL, savedRetries })
 	gConfig, fBaseURL, fRetries = NewConfig(), "https://api-eu.example.test", 0
 
-	if _, err := startDeviceAuth(t.Context()); err == nil {
+	if _, err := startDeviceAuth(t.Context(), fBaseURL); err == nil {
 		t.Fatal("the sign-in start succeeded against an origin that refuses it")
 	}
 	client, err := NewClient()
@@ -113,15 +106,15 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 func TestSignInRefusals(t *testing.T) {
 	dev := &internetdata.DeviceAuthorization{DeviceCode: "mo_dc_x", ExpiresIn: 900, Interval: 1}
 	start := func(ctx context.Context) error {
-		_, err := startDeviceAuth(ctx)
+		_, err := startDeviceAuth(ctx, fBaseURL)
 		return err
 	}
 	poll := func(ctx context.Context) error {
-		_, err := pollForToken(ctx, dev)
+		_, err := pollForToken(ctx, fBaseURL, dev)
 		return err
 	}
 	revoke := func(ctx context.Context) error {
-		return revokeToken(ctx, authBaseURL(), "mo_rt_x")
+		return revokeToken(ctx, fBaseURL, "mo_rt_x")
 	}
 	tests := []struct {
 		name   string

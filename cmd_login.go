@@ -114,12 +114,6 @@ func cmdLogin() error {
 		name = defaultSession
 	}
 
-	if !fNoCheck {
-		if err := checkKey(key, fBaseURL); err != nil {
-			return err
-		}
-	}
-
 	existing := gConfig.Sessions[name]
 	session := &Session{Key: key, BaseURL: fBaseURL, Created: time.Now()}
 	if existing != nil {
@@ -129,6 +123,13 @@ func cmdLogin() error {
 		session.Created = existing.Created
 		if fBaseURL == "" {
 			session.BaseURL = existing.BaseURL
+		}
+	}
+
+	if !fNoCheck {
+		// At the API later commands will use it at.
+		if err := checkKey(key, gConfig.sessionBaseURL(name)); err != nil {
+			return err
 		}
 	}
 	gConfig.Sessions[name] = session

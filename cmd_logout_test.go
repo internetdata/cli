@@ -35,6 +35,7 @@ func TestLogoutRevokesAtTheSessionsOwnAPI(t *testing.T) {
 	gConfig = NewConfig()
 	gConfig.Sessions["active"] = &Session{Key: "k", BaseURL: other}
 	gConfig.Active = "active"
+	t.Setenv("INTERNETDATA_API_KEY", "another")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	t.Setenv("INTERNETDATA_BASE_URL", environment)
 
@@ -42,10 +43,5 @@ func TestLogoutRevokesAtTheSessionsOwnAPI(t *testing.T) {
 	revokeSession(&Session{RefreshToken: "token-of-none"})
 	if got["token-of-own"] != "own" || got["token-of-none"] != "environment" {
 		t.Errorf("tokens went to %v, want each at the API its session signed in to", got)
-	}
-
-	t.Setenv("INTERNETDATA_BASE_URL", "")
-	if base := revokeBaseURL(&Session{}); base != "https://api.internetdata.io" {
-		t.Errorf("a session with no address revokes at %q while another is in use", base)
 	}
 }
