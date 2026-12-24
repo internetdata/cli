@@ -87,34 +87,39 @@ describes and downloads the databases.
   `signupURL()` maps the apex to `app.`, a three-label `E.internetdata.io` to
   `app-E.internetdata.io`, and an `api`-labeled host keeps the sibling shape.
   `cmd_signup_test.go` pins it.
-- **The README never tells anyone to run `completion uninstall` to repair a
-  completion**: up to libgo-complete v1.0.4 it renames a new 0644 file over the
-  startup file, which breaks a symlinked one and loosens a 0600 one.
-  `completion install` only appends; it leaves an existing fish file as it is, so
-  fish users delete theirs first.
+- **An API address belongs to a session, not to the run** (2.5.0):
+  `ResolveBaseURL` lends the active session's to that session's own key alone,
+  and `sessionBaseURL` is where a session signs in, is checked and is signed
+  out, whatever key this run has. A session stored without one takes
+  `INTERNETDATA_BASE_URL`, even named by `--session`: `login` keeps an address
+  only from `--base-url`, so one made under the variable has none.
+- **`completion uninstall` is safe only since 2.5.0** (libgo-complete v1.0.5):
+  before, it replaced a linked startup file with a plain 0644 one. So advice for
+  an older version says `completion install`, which only appends and rewrites a
+  fish file it wrote.
 
-## Channel state (2026-12-23, v2.4.1)
+## Channel state (2026-12-24, v2.5.0)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `2.4.1` and `latest`) and apt were each verified serving
-2.4.1, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
+anonymous pull, `2.5.0` and `latest`) and apt were each verified serving
+2.5.0, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
 module path moved to `/v2` with the major, as Go requires. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 2.4.1 that way. Its index lists all 48
-versions, 1.0.0 to 2.4.1. The tap's formula names 2.4.1 with the release's own
+`signed-by`; a fresh bookworm installed 2.5.0 that way. Its index lists all 49
+versions, 1.0.0 to 2.5.0. The tap's formula names 2.5.0 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
-stages only `Formula/`. Chocolatey approved every version through 2.4.0, with
-no human since 1.3.0, as a trusted package; 2.4.1 is in moderation. winget took its first version, 1.4.7 as `InternetData.CLI`, on
+stages only `Formula/`. Chocolatey approved every version through 2.4.1, with
+no human since 1.3.0, as a trusted package; 2.5.0 is in moderation. winget took its first version, 1.4.7 as `InternetData.CLI`, on
 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
 `winget` job, which must go green. The job copies the last merged version's
 locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
 1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota,
-2.4.1's #515119 for the Tor node). Every version through 2.4.0 (#508155)
-merged but 1.8.3, closed as superseded; 2.4.1's is open. A `URL-Validation-Error` from a GitHub 503
+2.4.1's #515119 for the Tor node). Every version through 2.4.1 (#515119)
+merged but 1.8.3, closed as superseded; 2.5.0's #516124 is open. A `URL-Validation-Error` from a GitHub 503
 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
