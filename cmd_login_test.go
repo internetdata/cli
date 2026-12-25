@@ -5,9 +5,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+
+	internetdata "github.com/internetdata/sdk-go/v3"
+	"github.com/spf13/pflag"
 )
 
 // /dev/null is a character device, but not a terminal: a prompt must refuse it
@@ -123,5 +128,101 @@ func TestCheckKeyStoresAKeyThatOnlyDownloads(t *testing.T) {
 				t.Errorf("warned %q, want it to say the key cannot look up, and the API's reason", got)
 			}
 		})
+	}
+}
+
+// A key and a token are stored with the API they came from: logout revokes the token there, and later
+// commands send the key there once the environment no longer names it.
+func TestASignInIsStoredWithTheAPIItUsed(t *testing.T) {
+	const own = "https://own.example.com"
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/oauth/device_authorization" {
+			_, _ = io.WriteString(w, `{"device_code":"d","user_code":"U","expires_in":900,"interval":1,`+
+				`"verification_uri":"https://example.com/device"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"access_token":"a","token_type":"Bearer","expires_in":900,`+
+			`"scope":"account.read","refresh_token":"r","mslm:apikey":"handed-over"}`)
+	}))
+	t.Cleanup(api.Close)
+	savedArgs, savedFlags, savedConfig, savedKey := os.Args, pflag.CommandLine, gConfig, fKey
+	t.Cleanup(func() { os.Args, pflag.CommandLine, gConfig, fKey = savedArgs, savedFlags, savedConfig, savedKey })
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("INTERNETDATA_API_KEY", "")
+	t.Setenv("INTERNETDATA_SESSION", "")
+
+	for _, c := range []struct {
+		args      []string
+		old       string // the session's address before, or none stored when empty
+		env, want string
+	}{
+		{[]string{"login", "--no-browser"}, own, api.URL, api.URL},
+		{[]string{"login", "another-key", "--no-check"}, own, api.URL, api.URL},
+		{[]string{"login", "another-key", "--no-check"}, own, "", own},
+		// Said outright, or the variable set later would take the key and the token to its own API.
+		{[]string{"login", "another-key", "--no-check"}, "", "", internetdata.DefaultBaseURL},
+	} {
+		t.Setenv("INTERNETDATA_BASE_URL", c.env)
+		gConfig = NewConfig()
+		if c.old != "" {
+			gConfig.Sessions[defaultSession] = &Session{Key: "old", BaseURL: c.old}
+		}
+		os.Args = append([]string{"internetdata"}, c.args...)
+		pflag.CommandLine = pflag.NewFlagSet("internetdata", pflag.ContinueOnError)
+		if _, err := captureStdout(t, cmdLogin); err != nil {
+			t.Fatalf("%v: %v", c.args, err)
+		}
+		if got := gConfig.Sessions[defaultSession]; got.BaseURL != c.want || got.Key == "old" {
+			t.Errorf("%v with INTERNETDATA_BASE_URL=%q stored %+v, want the new key at %s", c.args, c.env, got, c.want)
+		}
+	}
+}
+
+// A sign-in that is replaced or removed ends on the server, as logout ends one: its token is dropped here,
+// so nothing could end it afterwards.
+func TestAReplacedOrRemovedSignInIsRevoked(t *testing.T) {
+	for _, args := range [][]string{
+		{"login", "--no-browser"}, {"login", "another-key", "--no-check"}, {"session", "rm", defaultSession},
+	} {
+		var mu sync.Mutex
+		var revoked []string
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/oauth/device_authorization":
+				_, _ = io.WriteString(w, `{"device_code":"d","user_code":"U","expires_in":900,"interval":1,`+
+					`"verification_uri":"https://example.com/device"}`)
+			case "/oauth/token":
+				_, _ = io.WriteString(w, `{"access_token":"a","token_type":"Bearer","expires_in":900,`+
+					`"scope":"account.read","refresh_token":"new-token","mslm:apikey":"handed-over"}`)
+			case "/oauth/revoke":
+				mu.Lock()
+				defer mu.Unlock()
+				revoked = append(revoked, r.FormValue("token"))
+			}
+		}))
+		t.Cleanup(api.Close)
+		savedArgs, savedFlags, savedConfig := os.Args, pflag.CommandLine, gConfig
+		t.Cleanup(func() { os.Args, pflag.CommandLine, gConfig = savedArgs, savedFlags, savedConfig })
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		t.Setenv("INTERNETDATA_API_KEY", "")
+		t.Setenv("INTERNETDATA_SESSION", "")
+		t.Setenv("INTERNETDATA_BASE_URL", "")
+
+		gConfig = NewConfig()
+		gConfig.Sessions[defaultSession] = &Session{Key: "old", BaseURL: api.URL, RefreshToken: "old-token"}
+		os.Args = append([]string{"internetdata"}, args...)
+		pflag.CommandLine = pflag.NewFlagSet("internetdata", pflag.ContinueOnError)
+		run := cmdLogin
+		if args[0] == "session" {
+			run = cmdSession
+		}
+		if _, err := captureStdout(t, run); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if want := []string{"old-token"}; !reflect.DeepEqual(revoked, want) {
+			t.Errorf("%v revoked %v, want %v", args, revoked, want)
+		}
 	}
 }

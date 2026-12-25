@@ -76,12 +76,10 @@ func browserLogin(sessionName string, noBrowser bool) error {
 
 	existing := gConfig.Sessions[name]
 	key := *tok.Apikey
-	session := &Session{Key: key, BaseURL: fBaseURL, Created: time.Now()}
+	// With the API it was issued at, which alone takes the key and can revoke the token.
+	session := &Session{Key: key, BaseURL: authBaseURL(base), Created: time.Now()}
 	if existing != nil {
 		session.Created = existing.Created
-		if fBaseURL == "" {
-			session.BaseURL = existing.BaseURL
-		}
 	}
 	if tok.RefreshToken != nil {
 		session.RefreshToken = *tok.RefreshToken
@@ -95,6 +93,7 @@ func browserLogin(sessionName string, noBrowser bool) error {
 	if err := SaveConfig(gConfig); err != nil {
 		return err
 	}
+	revokeSession(existing)
 
 	verb := "stored"
 	if existing != nil {

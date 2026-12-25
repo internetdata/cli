@@ -54,8 +54,10 @@ type Session struct {
 	// keyring this would have to carry per platform.
 	Key string `json:"key"`
 
-	// BaseURL overrides the API this session talks to, which is what lets a
-	// session on another deployment sit beside a production one.
+	// BaseURL is the API this session's key was stored for, which is what lets
+	// a session on another deployment sit beside a production one. Empty only
+	// for one stored before 2.6.0, which did not always say: the default API's,
+	// or INTERNETDATA_BASE_URL's.
 	BaseURL string `json:"base_url,omitempty"`
 
 	Created  time.Time `json:"created"`
@@ -307,9 +309,8 @@ func (c Config) ResolveBaseURL() string {
 // sessionBaseURL is the API the named session's key is used at, whatever key
 // this run has: where to sign in to it, and to check a key it is to hold. The
 // environment beats a session's own API as it beats its key, unless --session
-// named it. A session with no API of its own takes the environment's even then:
-// login keeps an address only from --base-url, so one made under the variable
-// has none.
+// named it. A session with no API of its own, which only an older version
+// stored, takes the environment's even then, as it may have been made there.
 func (c Config) sessionBaseURL(name string) string {
 	if fBaseURL != "" {
 		return fBaseURL
