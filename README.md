@@ -151,7 +151,7 @@ $ export INTERNETDATA_API_KEY=...
 $ internetdata 146.70.116.130
 ```
 
-`internetdata login --paste` prompts for one without opening a browser, and `internetdata logout` signs this machine out, which ends the authorization rather than only deleting the local file.
+`internetdata login --paste` prompts for one without opening a browser, and `internetdata logout` signs this machine out, which ends the authorization rather than only deleting the local file. Signing in again over a session, or removing it with `session rm`, ends its old sign-in too.
 
 ### My IP
 
@@ -225,12 +225,21 @@ Every plan answers an AS's registration, and whether a domain is registered and 
 
 ### Piping
 
-Addresses can come from standard input, and from arguments, at the same time:
+Addresses can come from arguments, files and standard input. A pipe is read when you name nothing else, or where you put a `-`:
 
 ```console
 $ cat addresses.txt | internetdata
 $ internetdata 1.1.1.1 8.8.8.0/24 9.9.9.1-9.9.9.9 addresses.txt
+$ cat addresses.txt | internetdata 1.1.1.1 -
 ```
+
+A file or a pipe can be a spreadsheet's export: commas and semicolons separate addresses there as spaces do, and quotation marks are dropped. A range in a list needs its hyphen, since `first,last` is two addresses. Whatever isn't an address is skipped, and the last line on standard error counts it and shows the first:
+
+```text
+skipped 3 entries that are no IP address, the first: "ip_address"
+```
+
+A skipped entry doesn't change the exit code. Something you type yourself is checked, so a misspelled file name stops the command.
 
 Anything resolving to more than one answer prints JSON keyed by what was looked up; a single answer prints the readable block. That follows the resolved **count**, so `10.0.0.1/32` is one and `10.0.0.0/30` is four.
 
@@ -314,7 +323,7 @@ $ internetdata session use work
 $ internetdata --session work 146.70.116.130    # one command, without switching
 ```
 
-`--base-url` points a session at another deployment of the API; a session without one talks to `https://api.internetdata.io`, and signs in at `https://internetdata.io`.
+`--base-url` points a session at another deployment of the API, and each session keeps the address it signed in to; a session without one talks to `https://api.internetdata.io`, and signs in at `https://internetdata.io`.
 
 A key can also come from `--key` or the `INTERNETDATA_API_KEY` environment variable. `--key` always wins, then a session you name with `--session`, which must be one you have stored. Without either flag, the variable wins over your sessions. The `from` and `api` lines of `whoami` say which key is in use, and where it is sent: a key from `--key` or the variable goes to `https://api.internetdata.io`, not to the API of the session in use, unless you add `--session` or `--base-url`.
 
@@ -361,7 +370,7 @@ $ internetdata db downloads
 
 Every organization holds a standard license to the Open databases, `bogon_ip_v1` and `tor_ip_v1` among them, which are free under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `db list --json` marks each one `"open": true`.
 
-`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
+`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. If the file doesn't match and the checksum can't be asked for again, it waits beside the old one with `.unchecked` added to its name. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
 
 ## Auto-Completion
 

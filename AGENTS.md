@@ -44,10 +44,18 @@ describes and downloads the databases.
   `keep` copies a selected field at any depth. A CSV's header is its first
   answer's kind, so a CSV of two kinds is refused (`lib.ErrMixedCSV`), before any
   request when the arguments alone mix them. A `--field` is checked against the kinds the
-  arguments ask for (`answerKinds`): addresses always, as stdin may add them.
+  arguments ask for (`answerKinds`), and against an address's where there is none.
   An AS's error line names it by its number, `{"asn":15169,...}`, and its JSON
   key, and `--csv`'s `err: AS<n>: ...` on standard error, `AS<n>` however it
   was typed.
+- **Beside an argument, standard input is read only at a `-`** (2.6.0), which
+  `classify` takes as addresses. Reading both waited for good on the pipe a CI
+  step or Node's `spawn` leaves open, holding the answer cache's lock, and took a
+  shell loop's own list on its first turn. `listInput` sets it for both lookup
+  commands, with `LooseLists`: in a list a comma separates two addresses, while
+  typed as an argument it still writes a range. What a list held that was no
+  address is one line on standard error (`noteSkipped`), exit status unchanged,
+  since a header is normal; a typed argument that is nothing is an error.
 - **A capped answer prints, then fails the command** (2.0.0, sdk-go v3): the SDK
   returns an answer with `cap_reached` true as a `CappedError` holding it, and
   `basics` takes the answer back out beside its error, so each writer prints it
@@ -90,9 +98,14 @@ describes and downloads the databases.
 - **An API address belongs to a session, not to the run** (2.5.0):
   `ResolveBaseURL` lends the active session's to that session's own key alone,
   and `sessionBaseURL` is where a session signs in, is checked and is signed
-  out, whatever key this run has. A session stored without one takes
-  `INTERNETDATA_BASE_URL`, even named by `--session`: `login` keeps an address
-  only from `--base-url`, so one made under the variable has none.
+  out, whatever key this run has. Since 2.6.0 `login` stores the address it used,
+  whichever of `--base-url`, `INTERNETDATA_BASE_URL`, the session's old one and
+  the default that was, the default written out: left empty, a variable set later
+  took the key and the token to its own server. So an empty `base_url` is an older
+  version's, and takes the variable's. A sign-in that `login` replaces or
+  `session rm` removes is revoked as `logout` does it, since its token is dropped
+  with it; each sign-in is a grant of its own on the server, so the new one and
+  the API key itself stand.
 - **`completion uninstall` is safe only since 2.5.0** (libgo-complete v1.0.5):
   before, it replaced a linked startup file with a plain 0644 one. So advice for
   an older version says `completion install`, which only appends and rewrites a
