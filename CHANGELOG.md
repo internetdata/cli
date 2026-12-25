@@ -2,6 +2,24 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.6.0 - 2026-12-25
+
+### Breaking changes
+
+- With anything given to look up, read a pipe only at a `-`: `cat ips.txt | internetdata 1.1.1.1` now answers 1.1.1.1 alone and says nothing about the rest, and `cat ips.txt | internetdata 1.1.1.1 -` answers all of them. With nothing given, a pipe is read as before ([`f230144`](https://github.com/internetdata/cli/commit/f23014441ebaf1d69d88dc38772a9b94e92d608d))
+- In a file or a pipe, read `first,last` as two addresses, not as the range between them, which `first-last` still is ([`f230144`](https://github.com/internetdata/cli/commit/f23014441ebaf1d69d88dc38772a9b94e92d608d))
+- Refuse a --field that only an address has when an AS or a domain is all that is looked up ([`f230144`](https://github.com/internetdata/cli/commit/f23014441ebaf1d69d88dc38772a9b94e92d608d))
+
+### Features
+
+- In a file or a pipe, separate addresses at commas and semicolons, drop quotation marks, and say on standard error how much was skipped ([`f230144`](https://github.com/internetdata/cli/commit/f23014441ebaf1d69d88dc38772a9b94e92d608d))
+
+### Fixes
+
+- Store a sign-in with the API it was made at ([`488aad9`](https://github.com/internetdata/cli/commit/488aad9bda14acc9fb1e685377b50e5cc60e157f))
+- End a sign-in on the server when another replaces it or it is removed ([`488aad9`](https://github.com/internetdata/cli/commit/488aad9bda14acc9fb1e685377b50e5cc60e157f))
+- Send a sign-in's token to the API that issued it, even when signing in again with another --base-url ([`10c15ea`](https://github.com/internetdata/cli/commit/10c15ea2366aea836411ea58de6e832ef2dccac4))
+
 ## 2.5.0 - 2026-12-24
 
 ### Fixes
