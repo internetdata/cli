@@ -10,7 +10,7 @@ import (
 )
 
 // A refresh token is a credential of the deployment that issued it, so logging out sends it there,
-// whichever session is in use and whatever the environment names.
+// whichever session is in use and whatever the environment or --base-url names.
 func TestLogoutRevokesAtTheSessionsOwnAPI(t *testing.T) {
 	var mu sync.Mutex
 	got := map[string]string{}
@@ -30,9 +30,10 @@ func TestLogoutRevokesAtTheSessionsOwnAPI(t *testing.T) {
 	}
 	own, other, environment := deployment("own"), deployment("other"), deployment("environment")
 
-	saved := gConfig
-	t.Cleanup(func() { gConfig = saved })
-	gConfig = NewConfig()
+	savedConfig, savedBaseURL := gConfig, fBaseURL
+	t.Cleanup(func() { gConfig, fBaseURL = savedConfig, savedBaseURL })
+	// As in a new `login --base-url` over an old session, whose token is not that API's.
+	gConfig, fBaseURL = NewConfig(), other
 	gConfig.Sessions["active"] = &Session{Key: "k", BaseURL: other}
 	gConfig.Active = "active"
 	t.Setenv("INTERNETDATA_API_KEY", "another")

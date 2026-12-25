@@ -49,6 +49,7 @@ func TestDetectCommand(t *testing.T) {
 		// more input.
 		{[]string{"internetdata", "1.1.1.1", "db"}, ""},
 		{[]string{"internetdata", "example.com", "version"}, ""},
+		{[]string{"internetdata", "-", "database"}, ""},
 
 		// Aliases.
 		{[]string{"internetdata", "entitlement"}, "entitlement"},
