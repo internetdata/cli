@@ -25,6 +25,10 @@ import (
 // read, which puts a fixed ceiling on memory whatever was typed.
 const chunkSize = 10_000
 
+// listInput is where a lookup reads addresses from: its arguments, the files
+// they name, and standard input where an argument is "-" or there is none.
+var listInput = iputil.Opts{Stdin: true, DashStdin: true, Files: true, LooseLists: true}
+
 // lookupOpts is what the lookup commands were asked for.
 type lookupOpts struct {
 	// format is the explicit --format, or "" to choose by answer count.
@@ -50,8 +54,8 @@ type target struct {
 	asn uint32
 }
 
-// runLookup reads addresses from args and standard input and answers them, then
-// the AS numbers and domains typed as arguments.
+// runLookup reads the addresses args and standard input give and answers them,
+// then the AS numbers and domains typed as arguments.
 //
 // One answer gets the readable block; more than one gets the machine format.
 // That is decided by how many addresses the input RESOLVES to, not by how many
@@ -77,8 +81,10 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 		flushed    bool
 		unanswered bool
 		// capped is the error of an answer with the basics, which fails the command once all is printed.
-		capped error
+		capped  error
+		skipped iputil.Skipped
 	)
+	opts.input.Skipped = &skipped
 
 	// Buffered until the shape is known, because the format depends on the
 	// answer count and nothing may be written before that is settled. The wait
@@ -173,11 +179,13 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 	}
 
 	if writer == nil {
+		noteSkipped(skipped)
 		return errNoInput
 	}
 	if err := writer.Close(); err != nil {
 		return err
 	}
+	noteSkipped(skipped)
 	if capped != nil {
 		return explain(capped)
 	}
@@ -185,6 +193,20 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 		return errUnanswered
 	}
 	return nil
+}
+
+// noteSkipped says on standard error what a file or a pipe held that was not
+// looked up. A list's header is normal, so it is no failure, and the first entry
+// is what tells a header from a list this read wrongly.
+func noteSkipped(skipped iputil.Skipped) {
+	switch skipped.Count {
+	case 0:
+	case 1:
+		fmt.Fprintf(os.Stderr, "skipped 1 entry that is no IP address: %.60q\n", skipped.First)
+	default:
+		fmt.Fprintf(os.Stderr, "skipped %d entries that are no IP address, the first: %.60q\n",
+			skipped.Count, skipped.First)
+	}
 }
 
 // lookupTarget answers one AS or domain, or carries the refusal of a quota an
@@ -232,12 +254,15 @@ func checkArgs(args []string) ([]target, error) {
 }
 
 // classify says what one typed argument asks about: addresses, for an address,
-// a range, a CIDR or a file listing them, an AS, or a domain. ok is false for
-// anything else.
+// a range, a CIDR, a file listing them or the "-" that is standard input, an AS,
+// or a domain. ok is false for anything else.
 //
 // A file wins over a domain, as an address wins over a file: `addresses.txt`
 // reads like a domain, and a list file is what it names when one is there.
 func classify(arg string) (kind lib.Kind, ok bool) {
+	if arg == "-" {
+		return lib.KindAddress, true
+	}
 	switch in := iputil.Classify(arg); {
 	case in.Kind == iputil.KindASN:
 		return lib.KindASN, true
@@ -291,16 +316,13 @@ func typedKinds(args []string) []lib.Kind {
 	return kinds
 }
 
-// answerKinds are the kinds a lookup of args can answer: addresses always, as
-// standard input may list them, and an AS or a domain where one is typed.
+// answerKinds are the kinds a lookup of args can answer: those typed, or
+// addresses, which standard input lists, when nothing is.
 func answerKinds(args []string) []lib.Kind {
-	kinds := []lib.Kind{lib.KindAddress}
-	for _, kind := range typedKinds(args) {
-		if kind != lib.KindAddress {
-			kinds = append(kinds, kind)
-		}
+	if kinds := typedKinds(args); len(kinds) > 0 {
+		return kinds
 	}
-	return kinds
+	return []lib.Kind{lib.KindAddress}
 }
 
 // errNoInput is returned when the command found nothing to look up.
@@ -369,7 +391,7 @@ func formatFlags() func(kinds ...lib.Kind) (lookupOpts, error) {
 		opts := lookupOpts{
 			fields:     fFields,
 			showAbsent: fShowAbsent,
-			input:      iputil.ListOpts,
+			input:      listInput,
 		}
 		// The shorthands are conveniences for --format, and giving two of them
 		// is a contradiction rather than a precedence question.

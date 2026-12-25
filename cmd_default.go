@@ -19,10 +19,15 @@ Description:
   a Tor node, a relay, a hosting, CDN, carrier or satellite network, and what it
   runs. An AS (AS15169) or a domain (example.com) is looked up the same way.
 
-  Addresses, CIDRs, ranges and file paths are all accepted, in any mix, from
-  arguments and standard input at the same time. An AS or a domain is typed as
-  an argument; a list, piped or in a file, is read for addresses. One answer
-  prints a readable block; more than one prints JSON.
+  Addresses, CIDRs, ranges and file paths are all accepted, in any mix. A pipe
+  is read when nothing else is given, or where an argument is '-'. An AS or a
+  domain is typed as an argument; a list, piped or in a file, is read for
+  addresses. One answer prints a readable block; more than one prints JSON.
+
+  In a file or a pipe, a comma or a semicolon separates two addresses as a space
+  does, and quotation marks are dropped. Anything else there is skipped, an AS
+  or a domain too: a line on standard error says how many entries were, and
+  shows the first. That does not change the exit code.
 
   Anything that could not be answered gets its error in the output, in place
   of an answer (on standard error with --csv), and the command then exits 1.
@@ -43,6 +48,7 @@ Examples:
   # Several, from anywhere.
   $ %[1]s 1.1.1.1 8.8.8.0/24 9.9.9.1-9.9.9.9 addresses.txt
   $ cat addresses.txt | %[1]s
+  $ cat addresses.txt | %[1]s 1.1.1.1 -
   $ %[1]s 10.0.0.0/16 --csv > answers.csv
 
   # One field, for a script.
