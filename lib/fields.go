@@ -41,7 +41,9 @@ const (
 // is_ispproxy after is_mobproxy and ispproxy after mobproxy, the answer's order,
 // moving every column after is_mobproxy; 2.4.0 put is_place after is_bittorrent
 // and place after bittorrent, the answer's order, moving every column after
-// is_bittorrent.
+// is_bittorrent; 2.7.0 put place.coord_precision after place.longitude and
+// place.region after place.city, the answer's order, moving every column after
+// place.longitude.
 var Columns = []string{
 	"ip",
 	"is_bogon",
@@ -95,8 +97,8 @@ var Columns = []string{
 	"bittorrent.verified", "bittorrent.id_matches_ip", "bittorrent.first_seen", "bittorrent.last_seen",
 	"bittorrent.last_reachable", "bittorrent.days_seen", "bittorrent.num_ports",
 	"bittorrent.peak_num_ports", "bittorrent.indexer", "bittorrent.clients",
-	"place.category", "place.name", "place.brand", "place.latitude", "place.longitude", "place.city",
-	"place.country", "place.iata", "place.confidence",
+	"place.category", "place.name", "place.brand", "place.latitude", "place.longitude",
+	"place.coord_precision", "place.city", "place.region", "place.country", "place.iata", "place.confidence",
 
 	"location.continent", "location.continent_name", "location.country", "location.country_name",
 	"location.timezone", "location.currency_code", "location.currency_name", "location.currency_symbol",
