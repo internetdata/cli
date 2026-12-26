@@ -10,15 +10,16 @@ on:
   # transient 500 is worse than re-running. `all` rebuilds the archives and moves
   # ghcr's `latest` and the tap, so it is for the NEWEST tag only. `chocolatey`
   # re-pushes that package alone, packed from this branch rather than the tag.
+  # `snap` publishes to the Snap Store's `stable`, so it is for the newest tag.
   workflow_dispatch:
     inputs:
       tag:
         description: The tag to release, e.g. v0.2.0
         required: true
       channel:
-        description: all, or chocolatey to re-push only that package for an existing release
+        description: all, or one channel to re-publish for an existing release
         type: choice
-        options: [all, chocolatey]
+        options: [all, chocolatey, snap]
         default: all
 
 permissions:
@@ -61,7 +62,7 @@ jobs:
 
   release:
     needs: version
-    # Skipped by a chocolatey-only dispatch, and with it every job that needs it.
+    # Skipped by a dispatch of one channel, and with it every job that needs it.
     if: github.event_name == 'push' || inputs.channel == 'all'
     runs-on: ubuntu-latest
     steps:
@@ -178,6 +179,29 @@ jobs:
             exit 0
           fi
           ./scripts/update-homebrew.sh "$VSN"
+
+  # Ubuntu's Snap Store, from the release's own linux archives. The secret is an
+  # exported store login, good until 2027-12-24.
+  snap:
+    needs: [version, release]
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' &&
+      (needs.release.result == 'success' || inputs.channel == 'snap') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish the snap
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          VSN: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -z "$SNAPCRAFT_STORE_CREDENTIALS" ] ; then
+            echo "::warning title=Snap Store skipped::SNAPCRAFT_STORE_CREDENTIALS is unset, so $VSN was not published to the Snap Store"
+            exit 0
+          fi
+          ./scripts/update-snap.sh "$VSN"
 
   winget:
     needs: [version, release]

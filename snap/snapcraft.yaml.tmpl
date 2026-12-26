@@ -1,0 +1,41 @@
+name: internetdata
+title: InternetData
+icon: icon.png
+base: core24
+version: "@VSN@"
+summary: Look up IP addresses, AS numbers and domains
+description: |
+  Looks up IP addresses, AS numbers and domains, one at a time or in bulk, and prints
+  JSON, CSV or YAML.
+website: https://internetdata.io
+source-code: https://github.com/internetdata/cli
+issues: https://github.com/internetdata/cli/issues
+contact: support@internetdata.io
+license: MIT
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+  arm64:
+    build-on: [amd64, arm64]
+    build-for: [arm64]
+
+apps:
+  internetdata:
+    command: bin/internetdata
+    plugs: [network, network-bind, home, desktop]
+    # One directory for every revision. By default each update copies the settings, the API keys among
+    # them, and a logout would leave the earlier revision's copy behind.
+    environment:
+      XDG_CONFIG_HOME: $SNAP_USER_COMMON/.config
+
+parts:
+  internetdata:
+    plugin: dump
+    source:
+      - to amd64: https://github.com/internetdata/cli/releases/download/v@VSN@/internetdata_@VSN@_linux_amd64.tar.gz
+      - to arm64: https://github.com/internetdata/cli/releases/download/v@VSN@/internetdata_@VSN@_linux_arm64.tar.gz
+    organize:
+      internetdata: bin/internetdata
+    prime: [bin]
