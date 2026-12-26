@@ -25,6 +25,9 @@ or a domain, and download the databases.
 
 A free key answers where an address is, its AS and hostname, and whether it is
 a Tor node or a relay, on its organization's quota.
+
+The Windows builds aren't code-signed, and a few antivirus engines flag unsigned programs like this one.
+You can read the source on GitHub, and the package checks every download against the SHA-256 of the release file.
     </description>
     <releaseNotes>https://github.com/internetdata/cli/releases/tag/v@VSN@</releaseNotes>
   </metadata>
