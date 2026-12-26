@@ -89,7 +89,7 @@ func TestCheckKeyStoresAKeyThatOnlyDownloads(t *testing.T) {
 			}
 			t.Cleanup(api.Close)
 
-			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			isolateConfig(t)
 			t.Setenv("INTERNETDATA_API_KEY", "")
 			t.Setenv("INTERNETDATA_BASE_URL", "")
 			t.Setenv("INTERNETDATA_SESSION", "")
@@ -148,7 +148,7 @@ func TestASignInIsStoredWithTheAPIItUsed(t *testing.T) {
 	t.Cleanup(api.Close)
 	savedArgs, savedFlags, savedConfig, savedKey := os.Args, pflag.CommandLine, gConfig, fKey
 	t.Cleanup(func() { os.Args, pflag.CommandLine, gConfig, fKey = savedArgs, savedFlags, savedConfig, savedKey })
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "")
 	t.Setenv("INTERNETDATA_SESSION", "")
 
@@ -205,7 +205,7 @@ func TestAReplacedOrRemovedSignInIsRevoked(t *testing.T) {
 		t.Cleanup(api.Close)
 		savedArgs, savedFlags, savedConfig := os.Args, pflag.CommandLine, gConfig
 		t.Cleanup(func() { os.Args, pflag.CommandLine, gConfig = savedArgs, savedFlags, savedConfig })
-		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		isolateConfig(t)
 		t.Setenv("INTERNETDATA_API_KEY", "")
 		t.Setenv("INTERNETDATA_SESSION", "")
 		t.Setenv("INTERNETDATA_BASE_URL", "")
@@ -223,6 +223,73 @@ func TestAReplacedOrRemovedSignInIsRevoked(t *testing.T) {
 		}
 		if want := []string{"old-token"}; !reflect.DeepEqual(revoked, want) {
 			t.Errorf("%v revoked %v, want %v", args, revoked, want)
+		}
+	}
+}
+
+// hostRecorder answers every lookup and keeps the host each request was sent to.
+type hostRecorder struct{ hosts []string }
+
+func (h *hostRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.hosts = append(h.hosts, r.URL.Host)
+	answer := answerJSON("1.1.1.1")
+	if r.URL.Path == "/batch" {
+		answer = `{"results":{"1.1.1.1":` + answer + `},"errors":{}}`
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK, Request: r,
+		Header: http.Header{"Content-Type": {"application/json"}},
+		Body:   io.NopCloser(strings.NewReader(answer)),
+	}, nil
+}
+
+// A key another session holds too is still checked at the API it is being stored with, and a session name
+// that --key is used with is said to be unknown, except by the login that makes it.
+func TestAKeyGoesToTheAPIItsSessionNames(t *testing.T) {
+	savedArgs, savedFlags, savedConfig := os.Args, pflag.CommandLine, gConfig
+	savedKey, savedSession, savedNoCache, savedTransport := fKey, fSession, fNoCache, http.DefaultTransport
+	t.Cleanup(func() {
+		os.Args, pflag.CommandLine, gConfig = savedArgs, savedFlags, savedConfig
+		fKey, fSession, fNoCache, http.DefaultTransport = savedKey, savedSession, savedNoCache, savedTransport
+	})
+	api := strings.TrimPrefix(internetdata.DefaultBaseURL, "https://")
+	for _, c := range []struct {
+		name   string
+		args   []string
+		run    func() error
+		host   string
+		warned bool
+	}{
+		{"login with a key acme holds", []string{"login", "k"}, cmdLogin, api, false},
+		{"login to a new session", []string{"login", "k", "--session", "new"}, cmdLogin, api, false},
+		{"a known session", []string{"1.1.1.1", "--key", "other", "--session", "acme"}, cmdDefault, "acme.example.com", false},
+		{"a misspelled one", []string{"1.1.1.1", "--key", "other", "--session", "acmee"}, cmdDefault, api, true},
+	} {
+		isolateConfig(t)
+		t.Setenv("INTERNETDATA_API_KEY", "")
+		t.Setenv("INTERNETDATA_SESSION", "")
+		t.Setenv("INTERNETDATA_BASE_URL", "")
+		gConfig = NewConfig()
+		gConfig.CacheEnabled = false
+		gConfig.Sessions["acme"] = &Session{Key: "k", BaseURL: "https://acme.example.com"}
+		gConfig.Active = "acme"
+		seen := &hostRecorder{}
+		http.DefaultTransport = seen
+		os.Args = append([]string{"internetdata"}, c.args...)
+		pflag.CommandLine = pflag.NewFlagSet("internetdata", pflag.ContinueOnError)
+
+		stderr, err := captureFile(t, &os.Stderr, func() error {
+			_, err := captureStdout(t, c.run)
+			return err
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if want := []string{c.host}; !reflect.DeepEqual(seen.hosts, want) {
+			t.Errorf("%s: asked %v, want %v", c.name, seen.hosts, want)
+		}
+		if got := strings.Contains(stderr, `no session named "acmee"`); got != c.warned {
+			t.Errorf("%s: standard error was %q; warned of the session: %v, want %v", c.name, stderr, got, c.warned)
 		}
 	}
 }
