@@ -139,30 +139,37 @@ describes and downloads the databases.
   (2.7.0): `scripts/update-snap.sh` fills `snap/snapcraft.yaml.tmpl` and packs one
   tree per architecture, since snapcraft's destructive mode builds in place. An
   upload leaves the store page's icon alone; `snapcraft upload-metadata --force`
-  sets it.
+  sets it. Its settings go in `$SNAP_USER_COMMON`, since each update copies the
+  default place, API keys included, and a logout would leave the copy.
+  `completion` knows the snap by `SNAP_NAME`: its home is no shell's.
 
-## Channel state (2026-12-25, v2.6.0)
+## Channel state (2026-12-26, v2.7.0)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `2.6.0` and `latest`) and apt were each verified serving
-2.6.0, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
+anonymous pull, `2.7.0` and `latest`) and apt were each verified serving
+2.7.0, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
 module path moved to `/v2` with the major, as Go requires. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 2.6.0 that way. Its index lists all 50
-versions, 1.0.0 to 2.6.0. The tap's formula names 2.6.0 with the release's own
+`signed-by`; a fresh bookworm installed 2.7.0 that way. Its index lists all 51
+versions, 1.0.0 to 2.7.0. The tap's formula names 2.7.0 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
 stages only `Formula/`. Chocolatey approved every version through 2.5.0, with
-no human since 1.3.0, as a trusted package; 2.6.0 is in moderation. winget took
+no human since 1.3.0, as a trusted package. 2.6.0 was held: six antivirus engines
+flagged its 32-bit zip, and from six on a moderator decides, who asked for a
+sentence in the description on why. The nuspec has it since, and 2.6.0 and 2.7.0
+were pushed again with it. The Snap Store has 2.7.0 on `stable` for amd64 and
+arm64, hidden until Ubuntu has reviewed the name, so the README doesn't name it
+yet. winget took
 its first version, 1.4.7 as `InternetData.CLI`, on 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
 `winget` job, which must go green. The job copies the last merged version's
 locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
 1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota,
-2.4.1's #515119 for the Tor node). Every version through 2.5.0 (#516124)
-merged but 1.8.3, closed as superseded; 2.6.0's #517002 is open. A
+2.4.1's #515119 for the Tor node). Every version through 2.6.0 (#517002)
+merged but 1.8.3, closed as superseded; 2.7.0's #517891 is open. A
 `URL-Validation-Error` from a GitHub 503 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
