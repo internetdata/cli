@@ -39,7 +39,7 @@ func TestBareRunHelpsOnTheNullDevice(t *testing.T) {
 // returns what it printed.
 func bareRun(t *testing.T, stdin *os.File) (string, error) {
 	t.Helper()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedArgs, savedFlags, savedStdin, savedConfig := os.Args, pflag.CommandLine, os.Stdin, gConfig

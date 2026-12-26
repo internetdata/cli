@@ -71,7 +71,7 @@ func TestCacheBucketNormalizesBaseURL(t *testing.T) {
 // NewClient that opened it under an empty key shares one bucket across every key,
 // and one that dropped the base URL shares it across every deployment.
 func TestCacheServesAnAnswerOnlyToTheKeyAndHostThatFetchedIt(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_BASE_URL", "")
 	savedConfig, savedKey, savedBaseURL := gConfig, fKey, fBaseURL
 	t.Cleanup(func() { gConfig, fKey, fBaseURL = savedConfig, savedKey, savedBaseURL })
@@ -126,7 +126,7 @@ func TestCacheServesAnAnswerOnlyToTheKeyAndHostThatFetchedIt(t *testing.T) {
 // An answer past its TTL is not served: a plan changed or an address moved
 // since it was fetched, and the next lookup asks again.
 func TestCacheForgetsAnExpiredAnswer(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	const ip = "45.83.91.1"
 	answer := map[string]Answer{
 		ip: {Result: &internetdata.Result{LookupResponse: internetdata.LookupResponse{IP: ip}}},
@@ -158,7 +158,7 @@ func TestCacheForgetsAnExpiredAnswer(t *testing.T) {
 // overage cap is not cached, so the lookup after the reset, a subscription or a
 // raised cap asks again and gets every field.
 func TestCacheSkipsACappedAnswer(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	yes, no := true, false
 	answers := []struct {
 		ip         string
@@ -194,7 +194,7 @@ func TestCacheSkipsACappedAnswer(t *testing.T) {
 // entry is a miss, or this CLI would print the member as served; one that left
 // nothing out is served.
 func TestCacheMissesAnEntryWithMembersHeldAsFalse(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	cache, err := OpenCache("", "", time.Hour)
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestCacheServesAnAnswerOnlyToTheAgentItWasFetchedFor(t *testing.T) {
 	}))
 	t.Cleanup(api.Close)
 
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedConfig, savedBaseURL, savedNoCache := gConfig, fBaseURL, fNoCache

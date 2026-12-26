@@ -18,6 +18,17 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// isolateConfig gives a test a config directory of its own, on every OS: os.UserConfigDir reads
+// XDG_CONFIG_HOME on Linux, HOME on a Mac and AppData on Windows, and a test that sets one alone
+// writes to the developer's real settings on the others.
+func isolateConfig(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"XDG_CONFIG_HOME", "HOME", "AppData"} {
+		t.Setenv(name, dir)
+	}
+}
+
 // A flag may come before the subcommand, and a flag VALUE that happens to spell
 // a subcommand must not be taken for one.
 func TestDetectCommand(t *testing.T) {
@@ -70,7 +81,7 @@ func TestDetectCommand(t *testing.T) {
 // A bare command group prints its help, as a bare invocation does, rather than
 // running whichever of its subcommands would be most useful.
 func TestBareGroupPrintsHelp(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedArgs, savedFlags, savedConfig := os.Args, pflag.CommandLine, gConfig

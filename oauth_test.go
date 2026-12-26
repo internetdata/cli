@@ -64,7 +64,7 @@ func TestSignInGoesToTheApexAndTheRestToTheAPIHost(t *testing.T) {
 		}, nil
 	})
 
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "k-test")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedConfig, savedBaseURL, savedRetries := gConfig, fBaseURL, fRetries
