@@ -2,6 +2,25 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.7.0 - 2026-12-26
+
+### Breaking changes
+
+- Answer a place's region and how exact its point is: `place.coord_precision` comes after `place.longitude` and `place.region` after `place.city`, so each CSV column after `place.longitude` moves ([`43d1e04`](https://github.com/internetdata/cli/commit/43d1e040a04c184f7cef0fe4a4731acbc5819fc2))
+
+### Features
+
+- Print each web server an address runs as rows of its own, `web.port` and on, then `web.2.port`, in place of one long line of JSON ([`2fe97da`](https://github.com/internetdata/cli/commit/2fe97dab8d5bcd093e55fe58356e3088796a7265))
+- Say on standard error when your plan does not include a field you pick with --field ([`2fe97da`](https://github.com/internetdata/cli/commit/2fe97dab8d5bcd093e55fe58356e3088796a7265))
+
+### Fixes
+
+- Spell out control characters in the readable block, so a looked-up server's title or banner can't drive your terminal ([`1363814`](https://github.com/internetdata/cli/commit/1363814bb3605f01f8357a23952100b375734f8e))
+- Check a new key at the API it is stored for, not at another session's that holds the same key ([`924f945`](https://github.com/internetdata/cli/commit/924f945740df4838a14940137ad1378b9fbe34b0))
+- Warn when --key is used with a --session that isn't stored, since the key then goes to the default API ([`924f945`](https://github.com/internetdata/cli/commit/924f945740df4838a14940137ad1378b9fbe34b0))
+- Keep a download when no checksum is published for it any more ([`ae1a438`](https://github.com/internetdata/cli/commit/ae1a438c4c6077ad3615524c6cb494a176f6ac94))
+- Keep a sign-in written into --base-url out of errors ([`43d1e04`](https://github.com/internetdata/cli/commit/43d1e040a04c184f7cef0fe4a4731acbc5819fc2))
+
 ## 2.6.0 - 2026-12-25
 
 ### Breaking changes
