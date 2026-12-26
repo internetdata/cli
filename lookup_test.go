@@ -1129,6 +1129,12 @@ func TestASelectedFieldThePlanLacksIsNamed(t *testing.T) {
 		ip := strings.TrimPrefix(r.URL.Path, "/")
 		answer := answerFor(ip)
 		answer["cap_reached"] = ip == "9.5.0.9"
+		if ip == "9.5.0.4" || ip == "9.5.0.5" {
+			answer["place"] = map[string]any{}
+		}
+		if ip == "9.5.0.5" {
+			answer["place"] = map[string]any{"category": "airport"}
+		}
 		_ = json.NewEncoder(w).Encode(answer)
 	}))
 	t.Cleanup(api.Close)
@@ -1147,6 +1153,8 @@ func TestASelectedFieldThePlanLacksIsNamed(t *testing.T) {
 		{"two addresses", []string{"9.5.0.1", "9.5.0.2"}, []string{"ssh", "web", "tor"}, "{\"tor\":{}}\n{\"tor\":{}}\n", named},
 		{"again, from the cache", []string{"9.5.0.1"}, []string{"ssh", "web"}, "{}\n", named + cached},
 		{"fields it has", []string{"9.5.0.1"}, []string{"tor"}, "{\"tor\":{}}\n", ""},
+		{"a field the first answer cannot tell of", []string{"9.5.0.4", "9.5.0.5"}, []string{"place.name"},
+			"{\"place\":{}}\n{\"place\":{}}\n", strings.Replace(named, "ssh, web", "place.name", 1)},
 		{"a bogon, which no plan answers", []string{"10.0.0.1"}, []string{"user_agent"}, "{}\n", ""},
 	} {
 		var stdout string

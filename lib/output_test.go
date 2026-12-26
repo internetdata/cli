@@ -603,6 +603,17 @@ func TestPrettyPrintsEachWebServerAsRows(t *testing.T) {
 	}
 }
 
+// What a looked-up server chose prints with its control characters spelled out: raw, a title could
+// clear the screen, or add a row of its own.
+func TestPrettyPrintsNoControlCharacter(t *testing.T) {
+	got := render(t, FormatPretty, Opts{}, `{"ssh":{"banner":"SSH-2.0-x\u001b[2J"},`+
+		`"web":[{"title":"a\nis_vpn  false\u202e","server":"caf\u00e9 \ud83c\udde6"}]}`)
+	want := "ssh.banner  SSH-2.0-x\\x1b[2J\nweb.server  caf\u00e9 \U0001f1e6\nweb.title   a\\nis_vpn  false\\u202e\n"
+	if got != want {
+		t.Errorf("got\n%q\nwant\n%q", got, want)
+	}
+}
+
 // squeeze is s with each run of spaces as one.
 func squeeze(s string) string {
 	return regexp.MustCompile(` +`).ReplaceAllString(s, " ")

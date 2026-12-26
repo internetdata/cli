@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/fatih/color"
 	"gopkg.in/yaml.v3"
@@ -433,6 +434,8 @@ func WritePretty(w io.Writer, kind Kind, rec Record, opts Opts) error {
 		case cell.EmptyObject:
 			// A present-but-empty detail object says its flag is false.
 			rendered = faint.Sprint("{}")
+		case text != printable(text):
+			rendered = value.Sprint(printable(text))
 		case text == "":
 			// A present empty string, as the provider of a range the dataset
 			// attributes to nobody, is not an empty object.
@@ -452,6 +455,25 @@ func WritePretty(w io.Writer, kind Kind, rec Record, opts Opts) error {
 	// the absent-versus-false rule is stated once in the README rather than on
 	// every line of output.
 	return nil
+}
+
+// printable is text with every control character spelled out, as \n or \x1b. A
+// banner, a page's title and a certificate's names are whatever the looked-up
+// server sends, so raw they could drive the terminal, or forge a row.
+func printable(text string) string {
+	hidden := func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) }
+	if !strings.ContainsFunc(text, hidden) {
+		return text
+	}
+	var b strings.Builder
+	for _, r := range text {
+		if hidden(r) {
+			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 // row is one line of the readable block.

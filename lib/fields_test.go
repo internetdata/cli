@@ -489,33 +489,42 @@ func TestWebFieldsAreTheSDKsFields(t *testing.T) {
 	}
 }
 
-// A selected field is left out by the plan only when nothing of it is there: an
-// empty object is an answer, and a few fields are missing on a plan that has them.
+// A selected field is left out by the plan only when nothing of it is there, and the answer does not
+// lack it for a reason of its own. An empty object says its flag is false, and nothing of its fields.
 func TestLeftOutIsWhatThePlanDoesNotInclude(t *testing.T) {
 	const free = `{"ip":"1.1.1.1","is_bogon":false,"is_tor":false,"tor":{},"location":{"country":"AT"}}`
 	const paid = `{"ip":"1.1.1.1","is_bogon":false,"is_ssh":false,"ssh":{},"is_web":false,"web":[]}`
+	const placed = `{"place":{"category":"airport","name":"N"}}`
+	const moving = `{"place":{"category":"airline","name":"","coord_precision":""}}`
+	const point = "place.latitude,place.longitude"
 	for _, c := range []struct {
-		kind   Kind
-		body   string
-		fields string
-		want   string
+		kind      Kind
+		body      string
+		fields    string
+		out       string
+		unsettled string
 	}{
-		{KindAddress, free, "ssh,web,is_ssh,ssh.port,web", "ssh,web,is_ssh,ssh.port"},
-		{KindAddress, free, "ip,tor,tor.provider,location,location.country", ""},
-		{KindAddress, free, "location.city", "location.city"},
-		{KindAddress, paid, "ssh,web,is_ssh,ssh.port", ""},
+		{KindAddress, free, "ssh,web,is_ssh,ssh.port", "ssh,web,is_ssh,ssh.port", ""},
+		{KindAddress, free, "ip,tor,tor.provider,location,location.country", "", "tor.provider"},
+		{KindAddress, free, "location.city", "location.city", ""},
+		{KindAddress, paid, "ssh,web,is_ssh,ssh.port", "", "ssh.port"},
 		// A lookup that sent no agent, one without a key, and an AS's field.
-		{KindAddress, free, "user_agent,user_agent.kind,cap_reached,registry", ""},
-		{KindASN, `{"asn":9009}`, "prefixes,rank", "rank"},
-		{KindDomain, `{"domain":"example.com","ip_ranges":{"total":0}}`, "ip_ranges.domains,web", "web"},
+		{KindAddress, free, "user_agent,user_agent.kind,cap_reached,registry", "", ""},
+		// A place that moves has no point on any plan.
+		{KindAddress, moving, point, "", ""},
+		{KindAddress, placed, point, point, ""},
+		{KindASN, `{"asn":9009}`, "prefixes,rank", "prefixes,rank", ""},
+		{KindASN, `{"asn":9009,"num_prefixes4":0}`, "prefixes", "", ""},
+		{KindDomain, `{"domain":"example.com","ip_ranges":{"total":0}}`, "ip_ranges.domains,web", "web", ""},
+		{KindDomain, `{"domain":"example.com"}`, "ip_ranges.domains", "ip_ranges.domains", ""},
 	} {
 		var v any
 		if err := json.Unmarshal([]byte(c.body), &v); err != nil {
 			t.Fatal(err)
 		}
-		got, err := LeftOut(c.kind, v, strings.Split(c.fields, ","))
-		if err != nil || strings.Join(got, ",") != c.want {
-			t.Errorf("LeftOut(%s, %s) = %v, %v, want %s", c.body, c.fields, got, err, c.want)
+		out, unsettled, err := LeftOut(c.kind, v, strings.Split(c.fields, ","))
+		if err != nil || strings.Join(out, ",") != c.out || strings.Join(unsettled, ",") != c.unsettled {
+			t.Errorf("LeftOut(%s, %s) = %v, %v, %v, want %q and %q", c.body, c.fields, out, unsettled, err, c.out, c.unsettled)
 		}
 	}
 }

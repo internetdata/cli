@@ -215,9 +215,10 @@ type schema struct {
 	// gives rows of their own, with the fields of one entry. The other lists stay
 	// JSON: an AS's prefixes alone would be tens of thousands of rows.
 	entries map[string][]string
-	// unserved is each field an answer can leave out on a plan that includes it,
-	// as an AS that announces nothing has no prefixes.
-	unserved []string
+	// unserved is each field an answer can lack on a plan that includes it, as an
+	// AS that announces nothing has no prefixes, with a field of the same plan
+	// that every such answer has, or "" where nothing in the answer tells.
+	unserved map[string]string
 }
 
 var schemas = map[Kind]schema{
@@ -227,8 +228,12 @@ var schemas = map[Kind]schema{
 		objects: Objects,
 		key:     "ip",
 		entries: map[string][]string{"web": WebFields},
-		// Only a key's answer carries the first, and only a lookup sending an agent the rest.
-		unserved: []string{"cap_reached", "user_agent"},
+		unserved: map[string]string{
+			// Only a key's answer carries the first, and only a lookup sending an agent the second.
+			"cap_reached": "", "user_agent": "",
+			// Null for a place that moves, which the SDK reads as left out.
+			"place.latitude": "place.coord_precision", "place.longitude": "place.coord_precision",
+		},
 	},
 	KindASN: {
 		columns: ASNColumns,
@@ -238,7 +243,7 @@ var schemas = map[Kind]schema{
 		},
 		objects:  []string{"whois"},
 		key:      "asn",
-		unserved: []string{"cap_reached", "prefixes"},
+		unserved: map[string]string{"cap_reached": "", "prefixes": "num_prefixes4"},
 	},
 	KindDomain: {
 		columns: DomainColumns,
@@ -250,7 +255,7 @@ var schemas = map[Kind]schema{
 			"ip_ranges", "disposable", "web", "redirects", "backlinks",
 		},
 		key:      "domain",
-		unserved: []string{"cap_reached", "ip_ranges.domains"},
+		unserved: map[string]string{"cap_reached": "", "ip_ranges.domains": "ip_ranges.total"},
 	},
 }
 
@@ -370,42 +375,56 @@ func scalar(v any) string {
 	}
 }
 
-// LeftOut is which selected fields an answer does not carry because the plan
-// behind it does not include them. An empty detail object is carried: it says
-// its flag is false. A field another kind of answer has is nobody's plan.
-func LeftOut(kind Kind, v any, fields []string) ([]string, error) {
+// LeftOut is which selected fields an answer lacks because the plan behind it
+// does not include them, and which it cannot tell: a field of a detail object
+// that arrived empty, as its flag is false, on whatever plan has the object. A
+// field only another kind of answer has is in neither.
+func LeftOut(kind Kind, v any, fields []string) (out, unsettled []string, err error) {
 	rec, err := Flatten(v)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	for _, f := range fields {
-		known := ValidateFields([]string{f}, kind) == nil
-		if known && !within(schemas[kind].unserved, f) && !rec.carries(kind, f) && !slices.Contains(out, f) {
-			out = append(out, f)
+		if ValidateFields([]string{f}, kind) != nil || rec.carries(kind, f) {
+			continue
 		}
+		if rec.inEmptyObject(f) {
+			unsettled = append(unsettled, f)
+			continue
+		}
+		if sign, ok := schemas[kind].sign(f); ok && (sign == "" || rec[sign].Present) {
+			continue
+		}
+		out = append(out, f)
 	}
-	return out, nil
+	return out, unsettled, nil
 }
 
-// within reports whether f is one of names or a field inside one.
-func within(names []string, f string) bool {
-	return slices.ContainsFunc(names, func(name string) bool {
-		return f == name || strings.HasPrefix(f, name+".")
+// sign is what unserved says of f, or of the object f is in.
+func (s schema) sign(f string) (string, bool) {
+	for name, sign := range s.unserved {
+		if f == name || strings.HasPrefix(f, name+".") {
+			return sign, true
+		}
+	}
+	return "", false
+}
+
+// carries reports whether the answer holds a field, or any field of an object.
+func (r Record) carries(kind Kind, f string) bool {
+	return r[f].Present || slices.ContainsFunc(ExpandFields(kind, []string{f}), func(col string) bool {
+		return r[col].Present
 	})
 }
 
-// carries reports whether the answer holds a field, any field of an object, or
-// the empty object a field belongs to.
-func (r Record) carries(kind Kind, f string) bool {
+// inEmptyObject reports whether f belongs to a detail object that arrived empty.
+func (r Record) inEmptyObject(f string) bool {
 	for i, c := range f {
 		if c == '.' && r[f[:i]].EmptyObject {
 			return true
 		}
 	}
-	return r[f].Present || slices.ContainsFunc(ExpandFields(kind, []string{f}), func(col string) bool {
-		return r[col].Present
-	})
+	return false
 }
 
 // Get reads one dotted field.

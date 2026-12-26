@@ -55,14 +55,16 @@ describes and downloads the databases.
   `WebFields`' order, which `TestWebFieldsAreTheSDKsFields` holds to the SDK's
   type. So `-f web.port` is refused, with an error naming `web`. No other list
   is spread: an AS's `prefixes` can hold 20,000 a family.
+  The block spells control characters out (`printable`), since a title or a
+  banner is whatever the looked-up server sends.
 - **A `--field` the plan leaves out is named once on standard error** (2.7.0,
   `leftOutNote`), as its `{}` or `-` reads as "nothing there". The first answer
-  of each kind decides, never a bogon's or a capped one, and a cached one adds a
-  line on `--nocache`, since its plan can be yesterday's. `unserved` in
-  `schemas` is what an answer can lack on a plan that includes it: an AS
-  announcing nothing has no `prefixes`, and a domain with no ranges no
-  `ip_ranges.domains` (seen on the top plan, where an address's answer has every
-  field). Nothing is said without `--field`: that note was longer than a free
+  of each kind that tells decides, never a bogon's, a capped one or an empty
+  detail object, and a cached one adds a line on `--nocache`, since its plan can
+  be yesterday's. `unserved` in `schemas` is what an answer can lack on a plan
+  that includes it, each beside a field of the same plan that is always there: an
+  AS announcing nothing has no `prefixes`, a domain with no ranges no
+  `ip_ranges.domains`, a place that moves no point. Nothing is said without `--field`: that note was longer than a free
   answer.
 - **Beside an argument, standard input is read only at a `-`** (2.6.0), which
   `classify` takes as addresses. Reading both waited for good on the pipe a CI

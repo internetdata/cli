@@ -223,31 +223,37 @@ func noteSkipped(skipped iputil.Skipped) {
 // to whoever does not know that a plan leaves fields out.
 type leftOutNote struct {
 	fields []string
-	judged map[lib.Kind]bool
+	// open is, for each kind already seen, the fields no answer has settled yet.
+	open   map[lib.Kind][]string
 	out    []string
 	cached bool
 }
 
-// judge reads the first answer of each kind, since one plan is behind them all.
-// Not a bogon's, which no plan gives, nor a capped one, which has the basics alone.
+// judge reads each kind's answers until one settles every field, since one plan
+// is behind them all. Not a bogon's, which no plan gives, nor a capped one, which
+// has the basics alone.
 func (n *leftOutNote) judge(kind lib.Kind, answer any, cached bool) {
-	if len(n.fields) == 0 || n.judged[kind] {
+	if n.open == nil {
+		n.open = map[lib.Kind][]string{}
+	}
+	fields, seen := n.open[kind]
+	if !seen {
+		fields = n.fields
+	}
+	if len(fields) == 0 {
 		return
 	}
-	if n.judged == nil {
-		n.judged = map[lib.Kind]bool{}
-	}
-	n.judged[kind] = true
-	out, err := lib.LeftOut(kind, answer, n.fields)
-	if err != nil || len(out) == 0 {
+	out, unsettled, err := lib.LeftOut(kind, answer, fields)
+	if err != nil {
 		return
 	}
+	n.open[kind] = unsettled
 	for _, f := range out {
 		if !slices.Contains(n.out, f) {
 			n.out = append(n.out, f)
+			n.cached = n.cached || cached
 		}
 	}
-	n.cached = n.cached || cached
 }
 
 func (n *leftOutNote) print() {
