@@ -196,6 +196,8 @@ cap_reached               false
 
 That is a free key's answer. A paid plan adds some or all of the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (residential, datacenter, mobile, ISP and public), the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the place its range serves, such as an airport with its IATA code, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
 
+Each web server an address runs prints as rows of its own: `web.port`, `web.server` and the rest for the first, `web.2.port` for the second.
+
 Private, reserved and documentation addresses are answered locally without a request, so they cost nothing and work offline.
 
 ### An AS or a domain
@@ -264,7 +266,17 @@ $ internetdata bulk 146.70.116.130 1.1.1.1 --jsonl -f ip,is_tor,asn.name
 {"asn":{"name":"Cloudflare, Inc."},"ip":"1.1.1.1","is_tor":false}
 ```
 
-An AS's and a domain's fields are their own, as `internetdata AS9009 -f name,registry`.
+If your plan doesn't include a field you pick, a line on standard error says so. The output and the exit code stay the same:
+
+```console
+$ internetdata 146.70.116.130 -f ssh,web --json
+{
+  "146.70.116.130": {}
+}
+not on your plan, so left out of the answer: ssh, web (see https://internetdata.io/pricing)
+```
+
+`web` is a list, so pick it whole. An AS's and a domain's fields are their own, as `internetdata AS9009 -f name,registry`.
 
 ### Bulk
 
@@ -370,7 +382,7 @@ $ internetdata db downloads
 
 Every organization holds a standard license to the Open databases, `bogon_ip_v1` and `tor_ip_v1` among them, which are free under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `db list --json` marks each one `"open": true`.
 
-`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. If the file doesn't match and the checksum can't be asked for again, it waits beside the old one with `.unchecked` added to its name. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
+`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. If the file doesn't match and the checksum can't be asked for again, or none is published any more, it waits beside the old one with `.unchecked` added to its name. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
 
 ## Auto-Completion
 

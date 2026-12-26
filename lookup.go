@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/fatih/color"
@@ -84,6 +85,7 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 		capped  error
 		skipped iputil.Skipped
 	)
+	leftOut := leftOutNote{fields: opts.fields}
 	opts.input.Skipped = &skipped
 
 	// Buffered until the shape is known, because the format depends on the
@@ -139,6 +141,9 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 			if err := writer.Write(lib.KindAddress, ip, answer.Result); err != nil {
 				return err
 			}
+			if answer.Err == nil && !answer.Result.IsBogon {
+				leftOut.judge(lib.KindAddress, answer.Result, answer.Cached)
+			}
 		}
 		chunk = chunk[:0]
 		return nil
@@ -176,6 +181,9 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 		if err := writer.Write(t.kind, t.key, answer); err != nil {
 			return err
 		}
+		if err == nil {
+			leftOut.judge(t.kind, answer, false)
+		}
 	}
 
 	if writer == nil {
@@ -185,6 +193,7 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 	if err := writer.Close(); err != nil {
 		return err
 	}
+	leftOut.print()
 	noteSkipped(skipped)
 	if capped != nil {
 		return explain(capped)
@@ -206,6 +215,49 @@ func noteSkipped(skipped iputil.Skipped) {
 	default:
 		fmt.Fprintf(os.Stderr, "skipped %d entries that are no IP address, the first: %.60q\n",
 			skipped.Count, skipped.First)
+	}
+}
+
+// leftOutNote says on standard error which of the --field selection the plan does
+// not include. Its answer is then {} or a '-', which reads as "nothing there"
+// to whoever does not know that a plan leaves fields out.
+type leftOutNote struct {
+	fields []string
+	judged map[lib.Kind]bool
+	out    []string
+	cached bool
+}
+
+// judge reads the first answer of each kind, since one plan is behind them all.
+// Not a bogon's, which no plan gives, nor a capped one, which has the basics alone.
+func (n *leftOutNote) judge(kind lib.Kind, answer any, cached bool) {
+	if len(n.fields) == 0 || n.judged[kind] {
+		return
+	}
+	if n.judged == nil {
+		n.judged = map[lib.Kind]bool{}
+	}
+	n.judged[kind] = true
+	out, err := lib.LeftOut(kind, answer, n.fields)
+	if err != nil || len(out) == 0 {
+		return
+	}
+	for _, f := range out {
+		if !slices.Contains(n.out, f) {
+			n.out = append(n.out, f)
+		}
+	}
+	n.cached = n.cached || cached
+}
+
+func (n *leftOutNote) print() {
+	if len(n.out) == 0 {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "not on your plan, so left out of the answer: %s (see https://internetdata.io/pricing)\n",
+		strings.Join(n.out, ", "))
+	if n.cached {
+		fmt.Fprintln(os.Stderr, "that answer is from the cache; if your plan has changed since, add --nocache")
 	}
 }
 
@@ -355,7 +407,15 @@ func writeOne(ip string, answer *internetdata.Result, opts lookupOpts) error {
 	if err := w.Write(lib.KindAddress, ip, answer); err != nil {
 		return err
 	}
-	return w.Close()
+	if err := w.Close(); err != nil {
+		return err
+	}
+	if !answer.IsBogon && !internetdata.BoolValue(answer.CapReached) {
+		leftOut := leftOutNote{fields: opts.fields}
+		leftOut.judge(lib.KindAddress, answer, false)
+		leftOut.print()
+	}
+	return nil
 }
 
 // userAgentFlag registers --user-agent, which the lookups of addresses take and

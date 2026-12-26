@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -410,15 +411,14 @@ func WritePretty(w io.Writer, kind Kind, rec Record, opts Opts) error {
 		fields = rec.All(kind, opts.AgentSent)
 	}
 
+	rows := rowsOf(kind, rec, fields)
 	width := 0
-	for _, f := range fields {
-		if len(f) > width {
-			width = len(f)
-		}
+	for _, r := range rows {
+		width = max(width, len(r.name))
 	}
 
-	for _, f := range fields {
-		cell := rec[f]
+	for _, r := range rows {
+		cell := r.cell
 		text := cell.Text
 		if !cell.Present {
 			if !opts.ShowAbsent && len(opts.Fields) == 0 {
@@ -440,7 +440,7 @@ func WritePretty(w io.Writer, kind Kind, rec Record, opts Opts) error {
 		case !cell.Present:
 			rendered = faint.Sprint(text)
 		}
-		if _, err := fmt.Fprintf(w, "%s  %s\n", name.Sprintf("%-*s", width, f), rendered); err != nil {
+		if _, err := fmt.Fprintf(w, "%s  %s\n", name.Sprintf("%-*s", width, r.name), rendered); err != nil {
 			return err
 		}
 	}
@@ -452,4 +452,55 @@ func WritePretty(w io.Writer, kind Kind, rec Record, opts Opts) error {
 	// the absent-versus-false rule is stated once in the README rather than on
 	// every line of output.
 	return nil
+}
+
+// row is one line of the readable block.
+type row struct {
+	name string
+	cell Cell
+}
+
+// rowsOf is the readable block's lines for fields: one each, but a list the
+// schema names, as an address's web, gets one for each field of each entry. The
+// first entry's are named web.port and the second's web.2.port, so a lone web
+// server reads as every other service does.
+func rowsOf(kind Kind, rec Record, fields []string) []row {
+	rows := make([]row, 0, len(fields))
+	for _, f := range fields {
+		order, listed := schemas[kind].entries[f]
+		if !listed || len(rec[f].Entries) == 0 {
+			rows = append(rows, row{f, rec[f]})
+			continue
+		}
+		for i, entry := range rec[f].Entries {
+			prefix := f + "."
+			if i > 0 {
+				prefix = fmt.Sprintf("%s.%d.", f, i+1)
+			}
+			cells := make(Record, len(entry))
+			walk(cells, "", entry)
+			for _, name := range entryFields(order, cells) {
+				rows = append(rows, row{prefix + name, cells[name]})
+			}
+		}
+	}
+	return rows
+}
+
+// entryFields is what one entry carries, in order, then any field the API grew
+// since this build.
+func entryFields(order []string, entry Record) []string {
+	var known, extra []string
+	for _, name := range order {
+		if entry[name].Present {
+			known = append(known, name)
+		}
+	}
+	for name := range entry {
+		if !slices.Contains(order, name) {
+			extra = append(extra, name)
+		}
+	}
+	slices.Sort(extra)
+	return append(known, extra...)
 }

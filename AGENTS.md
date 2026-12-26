@@ -35,7 +35,9 @@ describes and downloads the databases.
   `is_ispproxy` after `is_mobproxy` and `ispproxy.*` after `mobproxy.*`, the
   answer's order, where the other CLI appended them, 2.3.0 a domain's
   `ip_ranges.domains` after `ip_ranges.ipv4`, and 2.4.0 `is_place` after
-  `is_bittorrent` and `place.*` after `bittorrent.*`. Place the next field as
+  `is_bittorrent` and `place.*` after `bittorrent.*`; 2.7.0 put
+  `place.coord_precision` after `place.longitude` and `place.region` after
+  `place.city`. Place the next field as
   you would recommend, the answer's order first, never by these alone. 1.11.0 put an
   address's `user_agent.*` before the plan-state flags, moving them three right
   (Uman's choice over appending; the answer only to `--user-agent`, sent with
@@ -48,6 +50,20 @@ describes and downloads the databases.
   An AS's error line names it by its number, `{"asn":15169,...}`, and its JSON
   key, and `--csv`'s `err: AS<n>: ...` on standard error, `AS<n>` however it
   was typed.
+- **`web` is one field to every format but the readable block**, which gives
+  each web server rows of its own (2.7.0): `web.port`, then `web.2.port`, in
+  `WebFields`' order, which `TestWebFieldsAreTheSDKsFields` holds to the SDK's
+  type. So `-f web.port` is refused, with an error naming `web`. No other list
+  is spread: an AS's `prefixes` can hold 20,000 a family.
+- **A `--field` the plan leaves out is named once on standard error** (2.7.0,
+  `leftOutNote`), as its `{}` or `-` reads as "nothing there". The first answer
+  of each kind decides, never a bogon's or a capped one, and a cached one adds a
+  line on `--nocache`, since its plan can be yesterday's. `unserved` in
+  `schemas` is what an answer can lack on a plan that includes it: an AS
+  announcing nothing has no `prefixes`, and a domain with no ranges no
+  `ip_ranges.domains` (seen on the top plan, where an address's answer has every
+  field). Nothing is said without `--field`: that note was longer than a free
+  answer.
 - **Beside an argument, standard input is read only at a `-`** (2.6.0), which
   `classify` takes as addresses. Reading both waited for good on the pipe a CI
   step or Node's `spawn` leaves open, holding the answer cache's lock, and took a
@@ -110,6 +126,18 @@ describes and downloads the databases.
   before, it replaced a linked startup file with a plain 0644 one. So advice for
   an older version says `completion install`, which only appends and rewrites a
   fish file it wrote.
+
+- **A test takes its config directory from `isolateConfig`**, never
+  `XDG_CONFIG_HOME` alone, which Go reads on Linux only: on a Mac the tests then
+  share, and write, the developer's real settings. ci.yml's `macos` job runs them
+  there.
+- **`login` checks a key at the API it stores it with, said outright** (2.7.0): left
+  to `ResolveBaseURL`, another session holding the same key lent its own.
+- **The snap holds the release's own linux archives, never a build of its own**
+  (2.7.0): `scripts/update-snap.sh` fills `snap/snapcraft.yaml.tmpl` and packs one
+  tree per architecture, since snapcraft's destructive mode builds in place. An
+  upload leaves the store page's icon alone; `snapcraft upload-metadata --force`
+  sets it.
 
 ## Channel state (2026-12-25, v2.6.0)
 

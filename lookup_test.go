@@ -129,7 +129,7 @@ func TestTheVisitorsAgentGoesWithEveryAddress(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(answerFor(ip))
 		}))
 
-		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		isolateConfig(t)
 		t.Setenv("INTERNETDATA_API_KEY", key)
 		t.Setenv("INTERNETDATA_SESSION", "")
 		savedConfig, savedBaseURL, savedNoCache := gConfig, fBaseURL, fNoCache
@@ -159,7 +159,7 @@ func TestShowAbsentListsTheVerdictOnlyForALookupSendingAnAgent(t *testing.T) {
 	}))
 	t.Cleanup(api.Close)
 
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedConfig, savedBaseURL, savedNoCache := gConfig, fBaseURL, fNoCache
@@ -655,7 +655,7 @@ func TestAListIsReadLooselyAndSaysWhatItSkipped(t *testing.T) {
 // wrote to standard error.
 func lookedUp(t *testing.T, stdin *os.File, args ...string) (addrs, note string) {
 	t.Helper()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", "")
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedArgs, savedFlags, savedStdin := os.Args, pflag.CommandLine, os.Stdin
@@ -829,7 +829,7 @@ func TestFieldsAreCheckedAgainstWhatIsTyped(t *testing.T) {
 		}
 	}
 
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	savedArgs, savedFlags, savedConfig := os.Args, pflag.CommandLine, gConfig
 	t.Cleanup(func() { os.Args, pflag.CommandLine, gConfig = savedArgs, savedFlags, savedConfig })
 	for _, c := range []struct {
@@ -839,13 +839,19 @@ func TestFieldsAreCheckedAgainstWhatIsTyped(t *testing.T) {
 		{cmdDefault, []string{"internetdata", "1.1.1.1", "-f", "registry"}},
 		{cmdBulk, []string{"internetdata", "bulk", "1.1.1.1", "-f", "registry"}},
 		{cmdMyIP, []string{"internetdata", "myip", "-f", "registry"}},
+		// A row of the readable block's web, whose name is one field.
+		{cmdDefault, []string{"internetdata", "1.1.1.1", "-f", "web.port"}},
 	} {
 		os.Args = c.args
 		pflag.CommandLine = pflag.NewFlagSet("internetdata", pflag.ContinueOnError)
 		gConfig = NewConfig()
 		_, err := captureStdout(t, c.cmd)
-		if err == nil || !strings.Contains(err.Error(), "unknown field(s): registry") {
-			t.Errorf("%v: %v, want registry refused as no address's field", c.args, err)
+		want := "unknown field(s): registry"
+		if c.args[len(c.args)-1] == "web.port" {
+			want = "unknown field(s): web.port; web is a list, selected whole as web"
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v: %v, want %s", c.args, err, want)
 		}
 	}
 }
@@ -889,7 +895,7 @@ func TestLoginChecksAKeyWithALookup(t *testing.T) {
 // useAPI points the next client at api, with key, or none, and nothing cached.
 func useAPI(t *testing.T, api, key string) {
 	t.Helper()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("INTERNETDATA_API_KEY", key)
 	t.Setenv("INTERNETDATA_SESSION", "")
 	savedConfig, savedBaseURL, savedNoCache := gConfig, fBaseURL, fNoCache
@@ -1107,5 +1113,62 @@ func TestAFlagTheAnswerLeftOutIsAbsentNotFalse(t *testing.T) {
 	}
 	if n := requests.Load(); n != 2 {
 		t.Errorf("sent %d request(s), want 2: the second run reads the cache", n)
+	}
+}
+
+// A field asked for with --field that the plan does not include is named on standard error, once a run,
+// and standard output stays as it was. From the cache, it also says how to ask again.
+func TestASelectedFieldThePlanLacksIsNamed(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = fmt.Fprint(w, `{"error":"POST /batch needs a paid plan"}`)
+			return
+		}
+		ip := strings.TrimPrefix(r.URL.Path, "/")
+		answer := answerFor(ip)
+		answer["cap_reached"] = ip == "9.5.0.9"
+		_ = json.NewEncoder(w).Encode(answer)
+	}))
+	t.Cleanup(api.Close)
+	useAPI(t, api.URL, "free-key")
+	gConfig.CacheEnabled = true
+
+	const named = "not on your plan, so left out of the answer: ssh, web (see https://internetdata.io/pricing)\n"
+	const cached = "that answer is from the cache; if your plan has changed since, add --nocache\n"
+	for _, c := range []struct {
+		name   string
+		args   []string
+		fields []string
+		stdout string
+		stderr string
+	}{
+		{"two addresses", []string{"9.5.0.1", "9.5.0.2"}, []string{"ssh", "web", "tor"}, "{\"tor\":{}}\n{\"tor\":{}}\n", named},
+		{"again, from the cache", []string{"9.5.0.1"}, []string{"ssh", "web"}, "{}\n", named + cached},
+		{"fields it has", []string{"9.5.0.1"}, []string{"tor"}, "{\"tor\":{}}\n", ""},
+		{"a bogon, which no plan answers", []string{"10.0.0.1"}, []string{"user_agent"}, "{}\n", ""},
+	} {
+		var stdout string
+		stderr, err := captureFile(t, &os.Stderr, func() error {
+			var err error
+			stdout, err = captureStdout(t, func() error {
+				return runLookup(t.Context(), c.args, lookupOpts{format: lib.FormatJSONL, fields: c.fields})
+			})
+			return err
+		})
+		if err != nil || stdout != c.stdout || stderr != c.stderr {
+			t.Errorf("%s: %v\nstdout %q, want %q\nstderr %q, want %q", c.name, err, stdout, c.stdout, stderr, c.stderr)
+		}
+	}
+	// A capped answer has the basics alone, whatever the plan.
+	stderr, _ := captureFile(t, &os.Stderr, func() error {
+		_, err := captureStdout(t, func() error {
+			return runLookup(t.Context(), []string{"9.5.0.9"}, lookupOpts{fields: []string{"ssh"}})
+		})
+		return err
+	})
+	if stderr != "" {
+		t.Errorf("a capped answer blamed the plan: %q", stderr)
 	}
 }

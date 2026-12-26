@@ -2,6 +2,7 @@ package lib
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -223,8 +224,9 @@ func TestPresentOrder(t *testing.T) {
 		"vpn.provider", "vpn.provider_name", "vpn.confidence", "vpn.last_seen",
 		"tor",
 		"hosting.provider", "hosting.provider_name", "hosting.confidence", "hosting.last_seen",
+		"web",
 		"location.country",
-		"web", "hostname",
+		"hostname",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
@@ -471,6 +473,53 @@ func TestASNWhoisColumnsAreTheDocumentedKeys(t *testing.T) {
 	}
 }
 
+// WebFields holds every field the SDK reads of a web server, and no other.
+func TestWebFieldsAreTheSDKsFields(t *testing.T) {
+	raw, err := json.Marshal(internetdata.WebDetail{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var server map[string]any
+	if err := json.Unmarshal(raw, &server); err != nil {
+		t.Fatal(err)
+	}
+	want := slices.Sorted(maps.Keys(server))
+	if got := slices.Sorted(slices.Values(WebFields)); !reflect.DeepEqual(got, want) {
+		t.Errorf("WebFields = %v, want the SDK's %v", got, want)
+	}
+}
+
+// A selected field is left out by the plan only when nothing of it is there: an
+// empty object is an answer, and a few fields are missing on a plan that has them.
+func TestLeftOutIsWhatThePlanDoesNotInclude(t *testing.T) {
+	const free = `{"ip":"1.1.1.1","is_bogon":false,"is_tor":false,"tor":{},"location":{"country":"AT"}}`
+	const paid = `{"ip":"1.1.1.1","is_bogon":false,"is_ssh":false,"ssh":{},"is_web":false,"web":[]}`
+	for _, c := range []struct {
+		kind   Kind
+		body   string
+		fields string
+		want   string
+	}{
+		{KindAddress, free, "ssh,web,is_ssh,ssh.port,web", "ssh,web,is_ssh,ssh.port"},
+		{KindAddress, free, "ip,tor,tor.provider,location,location.country", ""},
+		{KindAddress, free, "location.city", "location.city"},
+		{KindAddress, paid, "ssh,web,is_ssh,ssh.port", ""},
+		// A lookup that sent no agent, one without a key, and an AS's field.
+		{KindAddress, free, "user_agent,user_agent.kind,cap_reached,registry", ""},
+		{KindASN, `{"asn":9009}`, "prefixes,rank", "rank"},
+		{KindDomain, `{"domain":"example.com","ip_ranges":{"total":0}}`, "ip_ranges.domains,web", "web"},
+	} {
+		var v any
+		if err := json.Unmarshal([]byte(c.body), &v); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LeftOut(c.kind, v, strings.Split(c.fields, ","))
+		if err != nil || strings.Join(got, ",") != c.want {
+			t.Errorf("LeftOut(%s, %s) = %v, %v, want %s", c.body, c.fields, got, err, c.want)
+		}
+	}
+}
+
 // Flags and Objects are what the readable block lists Columns by, so a flag or
 // an object Columns gains and they do not name prints apart from its family.
 func TestFlagsAndObjectsFollowColumns(t *testing.T) {
@@ -480,7 +529,8 @@ func TestFlagsAndObjectsFollowColumns(t *testing.T) {
 		if strings.HasPrefix(col, "is_") && col != "is_bogon" {
 			flags = append(flags, col)
 		}
-		if obj, _, nested := strings.Cut(col, "."); nested && !seen[obj] {
+		// web is a list, one column, printed in an object's place.
+		if obj, _, nested := strings.Cut(col, "."); (nested || col == "web") && !seen[obj] {
 			objects = append(objects, obj)
 			seen[obj] = true
 		}

@@ -133,13 +133,13 @@ var Flags = []string{
 }
 
 // Objects are an address's objects, in the order output presents them: each
-// flag's detail object, then the location, the AS, the company, the abuse
-// contact, the registry records and the domains on the address, under its new
-// name and its deprecated one, which every keyed answer carries whole, and the
-// visitor's agent.
+// flag's detail object, and web's list of them, then the location, the AS, the
+// company, the abuse contact, the registry records and the domains on the
+// address, under its new name and its deprecated one, which every keyed answer
+// carries whole, and the visitor's agent.
 var Objects = []string{
 	"vpn", "tor", "relay", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "hosting", "cdn",
-	"bot", "carrier", "satellite", "ssh", "smtp", "dns_resolver", "bittorrent",
+	"bot", "carrier", "satellite", "ssh", "smtp", "web", "dns_resolver", "bittorrent",
 	"place", "location", "asn", "company", "abuse", "whois", "rwhois", "reverse_ip", "hosted_domains",
 	"user_agent",
 }
@@ -194,6 +194,14 @@ var DomainColumns = []string{
 	"cap_reached",
 }
 
+// WebFields is every field of one web server in an address's web, in the order
+// the readable block lists them.
+var WebFields = []string{
+	"port", "tls_ok", "session_ok", "status_code", "server", "location", "title",
+	"cert_subject_cn", "cert_subject_o", "cert_issuer_dn", "cert_browser_trusted", "tls_version",
+	"first_seen", "last_seen",
+}
+
 // schema is how one kind of answer is listed: its columns, the fields the
 // readable block lists first, in order, and then its objects, each by its own
 // fields. A top-level field neither names, as cap_reached, comes after them.
@@ -203,6 +211,13 @@ type schema struct {
 	objects []string
 	// key is the field naming what was looked up, which an error's line carries.
 	key string
+	// entries is each column holding a list whose entries the readable block
+	// gives rows of their own, with the fields of one entry. The other lists stay
+	// JSON: an AS's prefixes alone would be tens of thousands of rows.
+	entries map[string][]string
+	// unserved is each field an answer can leave out on a plan that includes it,
+	// as an AS that announces nothing has no prefixes.
+	unserved []string
 }
 
 var schemas = map[Kind]schema{
@@ -211,6 +226,9 @@ var schemas = map[Kind]schema{
 		lead:    append([]string{"ip", "is_bogon"}, Flags...),
 		objects: Objects,
 		key:     "ip",
+		entries: map[string][]string{"web": WebFields},
+		// Only a key's answer carries the first, and only a lookup sending an agent the rest.
+		unserved: []string{"cap_reached", "user_agent"},
 	},
 	KindASN: {
 		columns: ASNColumns,
@@ -218,8 +236,9 @@ var schemas = map[Kind]schema{
 			"asn", "name", "country", "registry", "allocated", "domain", "type", "num_ips",
 			"num_prefixes4", "num_prefixes6", "rpki_valid", "rpki_invalid", "rpki_not_found",
 		},
-		objects: []string{"whois"},
-		key:     "asn",
+		objects:  []string{"whois"},
+		key:      "asn",
+		unserved: []string{"cap_reached", "prefixes"},
 	},
 	KindDomain: {
 		columns: DomainColumns,
@@ -230,7 +249,8 @@ var schemas = map[Kind]schema{
 			"dns", "hosting", "reverse_ip", "cohosted_domains", "reverse_ns", "reverse_mx", "company",
 			"ip_ranges", "disposable", "web", "redirects", "backlinks",
 		},
-		key: "domain",
+		key:      "domain",
+		unserved: []string{"cap_reached", "ip_ranges.domains"},
 	},
 }
 
@@ -247,6 +267,8 @@ type Cell struct {
 	// EmptyObject is a detail object that arrived as {}, which says the flag
 	// above it is false. Its Text is "", as a present empty string's is.
 	EmptyObject bool
+	// Entries is a list of objects, one by one, whose JSON is Text.
+	Entries []map[string]any
 }
 
 // Record is one answer flattened to dotted field names.
@@ -301,8 +323,23 @@ func walk(rec Record, prefix string, tree map[string]any) {
 			walk(rec, key, sub)
 			continue
 		}
-		rec[key] = Cell{Text: scalar(v), Present: true}
+		rec[key] = Cell{Text: scalar(v), Present: true, Entries: objects(v)}
 	}
+}
+
+// objects is a list's entries where each is an object, and nil otherwise.
+func objects(v any) []map[string]any {
+	list, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	entries := make([]map[string]any, len(list))
+	for i, item := range list {
+		if entries[i], ok = item.(map[string]any); !ok {
+			return nil
+		}
+	}
+	return entries
 }
 
 // scalar renders a JSON value as the text a table or CSV shows.
@@ -331,6 +368,44 @@ func scalar(v any) string {
 		}
 		return string(b)
 	}
+}
+
+// LeftOut is which selected fields an answer does not carry because the plan
+// behind it does not include them. An empty detail object is carried: it says
+// its flag is false. A field another kind of answer has is nobody's plan.
+func LeftOut(kind Kind, v any, fields []string) ([]string, error) {
+	rec, err := Flatten(v)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range fields {
+		known := ValidateFields([]string{f}, kind) == nil
+		if known && !within(schemas[kind].unserved, f) && !rec.carries(kind, f) && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// within reports whether f is one of names or a field inside one.
+func within(names []string, f string) bool {
+	return slices.ContainsFunc(names, func(name string) bool {
+		return f == name || strings.HasPrefix(f, name+".")
+	})
+}
+
+// carries reports whether the answer holds a field, any field of an object, or
+// the empty object a field belongs to.
+func (r Record) carries(kind Kind, f string) bool {
+	for i, c := range f {
+		if c == '.' && r[f[:i]].EmptyObject {
+			return true
+		}
+	}
+	return r[f].Present || slices.ContainsFunc(ExpandFields(kind, []string{f}), func(col string) bool {
+		return r[col].Present
+	})
 }
 
 // Get reads one dotted field.
@@ -443,15 +518,25 @@ func ValidateFields(fields []string, kinds ...Kind) error {
 		}
 	}
 	var bad []string
+	var hint string
 	for _, f := range fields {
-		if !known[f] {
-			bad = append(bad, f)
+		if known[f] {
+			continue
+		}
+		bad = append(bad, f)
+		// web.port is a row of the readable block, and web the field it is in.
+		if list, _, nested := strings.Cut(f, "."); nested && known[list] && hint == "" {
+			for _, kind := range kinds {
+				if _, ok := schemas[kind].entries[list]; ok {
+					hint = fmt.Sprintf("; %[1]s is a list, selected whole as %[1]s", list)
+				}
+			}
 		}
 	}
 	if len(bad) == 0 {
 		return nil
 	}
-	return fmt.Errorf("unknown field(s): %s", strings.Join(bad, ", "))
+	return fmt.Errorf("unknown field(s): %s%s", strings.Join(bad, ", "), hint)
 }
 
 // ExpandFields turns a selection into concrete columns, so naming an object
