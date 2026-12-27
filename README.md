@@ -191,7 +191,6 @@ asn.prefix                146.70.116.0/24
 asn.country               RO
 asn.rpki_status           not_found
 hostname                  ""
-cap_reached               false
 ```
 
 That is a free key's answer. A paid plan adds some or all of the company and the abuse contact, `is_vpn`, `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (residential, datacenter, mobile, ISP and public), the AS's type, whether it is a carrier or satellite network and whether it runs SSH, SMTP, a web server, a DNS resolver or BitTorrent, the place its range serves, such as an airport with its IATA code, the provider and confidence behind each flag, whose bot uses the address, what each service answered, the location down to the city, and the whois records.
@@ -210,7 +209,6 @@ country      RO
 registry     ripe
 allocated    2005-06-06
 domain       m247global.com
-cap_reached  false
 
 $ internetdata example.com
 domain         example.com
@@ -220,7 +218,6 @@ has_aaaa       true
 has_mx         true
 has_ns         true
 has_cname      false
-cap_reached    false
 ```
 
 Every plan answers an AS's registration, and whether a domain is registered and which record types it has. A paid plan adds some or all of the AS's whois record, the prefixes it announces, its rank, upstreams, peers and downstreams and the domains it hosts, and the domain's records, the network on each of its addresses, the other domains on its first, the domains sharing its name servers or its mail servers, the company behind it, its organization's IP ranges, `is_disposable`, its home page and the domains redirecting or linking to it. Each is one request, never cached or batched, and is typed as an argument: a list, piped or in a file, is read for addresses. An AS or a domain beside addresses is answered after them.
@@ -437,9 +434,9 @@ How much you get back per lookup depends on the plan behind your key. See the [p
 
 **A field your plan does not include is missing from the answer, not `false`.** `is_vpn` absent means it is not in your plan; `is_vpn: false` means we checked and it is not a VPN. The readable output prints only what you were served; CSV writes an empty cell for absent and the literal `false` for false. `--show-absent` renders the lot.
 
-Every answer to a key carries `cap_reached`, which is `false`: past your organization's quota a lookup is refused rather than answered with fewer fields, as [Exit status](#exit-status) describes.
+Past your organization's quota a lookup is refused rather than answered with fewer fields, as [Exit status](#exit-status) describes.
 
-A lookup sent with `--user-agent` gets `user_agent` on a paid plan that includes it: the agent it names, its kind and whether the address bears it out. Its three columns sit after `hosted_domains.domains`, so `cap_reached` stays last in an address's CSV. They're empty for a lookup sent without one.
+A lookup sent with `--user-agent` gets `user_agent` on a paid plan that includes it: the agent it names, its kind and whether the address bears it out. Its three columns sit just before the last one in an address's CSV, and they're empty for a lookup sent without one.
 
 ## Caching
 
