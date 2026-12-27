@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 2.7.1 - 2026-12-27
+
+### Fixes
+
+- Refuse a second download to a file while the first is running, since one could put the other's bytes in place and call them verified ([`1d3391d`](https://github.com/internetdata/cli/commit/1d3391da2d17dd141b9ea852804a93722821f604))
+- Keep the file a download left unchecked when the next one fails, and write through no link in a shared folder ([`1d3391d`](https://github.com/internetdata/cli/commit/1d3391da2d17dd141b9ea852804a93722821f604))
+- Keep a whole download that can't be moved into place, as over a file open on Windows, where the next run doesn't empty it ([`69f9a42`](https://github.com/internetdata/cli/commit/69f9a426014d99ecbcecd82306e4c0d3dc291922))
+- Look addresses up at full speed while a database downloads, which held the answer cache until it was done ([`1d3391d`](https://github.com/internetdata/cli/commit/1d3391da2d17dd141b9ea852804a93722821f604))
+- On Windows, wait for another run that has the settings open instead of failing with "Access is denied" or "used by another process" ([`1d3391d`](https://github.com/internetdata/cli/commit/1d3391da2d17dd141b9ea852804a93722821f604))
+- Spell out control characters when --csv prints to a terminal, so a looked-up server's title or banner can't drive it; a file or a pipe gets each cell as it was answered ([`5c056e6`](https://github.com/internetdata/cli/commit/5c056e651e78f908ba6925a6d953e5a6fbfcb315))
+- Escape the few control characters JSON output still held raw; it reads back as the same text ([`69f9a42`](https://github.com/internetdata/cli/commit/69f9a426014d99ecbcecd82306e4c0d3dc291922))
+- Keep a password with a / in it out of errors when it is written into --base-url ([`1447979`](https://github.com/internetdata/cli/commit/1447979163e08165088c0141dc5db7b2e365f0f6))
+
 ## 2.7.0 - 2026-12-26
 
 ### Breaking changes
