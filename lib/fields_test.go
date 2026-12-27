@@ -265,7 +265,7 @@ func TestAllListsEveryColumn(t *testing.T) {
 		{KindDomain, `{"domain":"example.com"}`, DomainColumns},
 	} {
 		got := flattenJSON(t, c.body).All(c.kind, true)
-		want := slices.DeleteFunc(slices.Clone(c.columns), isReplaced)
+		want := slices.DeleteFunc(slices.Clone(c.columns), isReplaced(c.kind))
 		if len(want) == len(c.columns) {
 			t.Fatalf("%s: no column of this kind is a replaced member", c.body)
 		}
@@ -281,7 +281,7 @@ func TestAllListsEveryColumn(t *testing.T) {
 	// user_agent only for a lookup that sent an agent, since no plan answers it to one that did not.
 	got := flattenJSON(t, `{"ip":"1.1.1.1","is_bogon":false}`).All(KindAddress, false)
 	agentless := slices.DeleteFunc(slices.Clone(Columns), func(col string) bool {
-		return strings.HasPrefix(col, "user_agent.") || isReplaced(col)
+		return strings.HasPrefix(col, "user_agent.") || isReplaced(KindAddress)(col)
 	})
 	if len(got) != len(agentless) {
 		t.Errorf("no agent sent: All lists %d fields, want %d: %v", len(got), len(agentless), got)
@@ -407,7 +407,7 @@ func TestValidateAndExpandFields(t *testing.T) {
 // list after the records rather than after the objects.
 func TestAllListsADomainInTheAnswersOrder(t *testing.T) {
 	got := flattenJSON(t, `{"domain":"example.com"}`).All(KindDomain, false)
-	want := slices.DeleteFunc(slices.Clone(DomainColumns), isReplaced)
+	want := slices.DeleteFunc(slices.Clone(DomainColumns), isReplaced(KindDomain))
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
 	}
@@ -516,10 +516,11 @@ func TestLeftOutIsWhatThePlanDoesNotInclude(t *testing.T) {
 		{KindAddress, paid, "ssh,web,is_ssh,ssh.port", "", "ssh.port"},
 		// A lookup that sent no agent, one without a key, and an AS's field.
 		{KindAddress, free, "user_agent,user_agent.kind,cap_reached,registry", "", ""},
-		// The API may stop sending a member it replaced, on any plan.
-		{KindAddress, paid, "hosted_domains,hosted_domains.total,cap_reached", "", ""},
-		{KindASN, `{"asn":9009,"reverse_asn":{"total":1}}`, "hosted_domains.domains,reverse_asn", "", ""},
-		{KindDomain, `{"domain":"example.com"}`, "cohosted_domains,reverse_ip", "reverse_ip", ""},
+		// A replaced member is the plan's only where the one that replaced it is missing too.
+		{KindAddress, `{"ip":"1.1.1.1","reverse_ip":{"total":1,"domains":[]}}`, "hosted_domains,hosted_domains.total", "", ""},
+		{KindASN, `{"asn":9009,"reverse_asn":{"total":1,"domains":[]}}`, "hosted_domains.domains,reverse_asn", "", ""},
+		{KindAddress, free, "hosted_domains.total,reverse_ip", "hosted_domains.total,reverse_ip", ""},
+		{KindDomain, `{"domain":"example.com"}`, "cohosted_domains,cap_reached", "cohosted_domains", ""},
 		// A place that moves has no point on any plan.
 		{KindAddress, moving, point, "", ""},
 		{KindAddress, placed, point, point, ""},
@@ -536,6 +537,43 @@ func TestLeftOutIsWhatThePlanDoesNotInclude(t *testing.T) {
 		if err != nil || strings.Join(out, ",") != c.out || strings.Join(unsettled, ",") != c.unsettled {
 			t.Errorf("LeftOut(%s, %s) = %v, %v, %v, want %q and %q", c.body, c.fields, out, unsettled, err, c.out, c.unsettled)
 		}
+	}
+}
+
+// A field asked for by the name the API replaced is said to be under its new one,
+// each kind's its own, and only where the answer has it there.
+func TestRenamedNamesTheFieldThatReplacedIt(t *testing.T) {
+	for _, c := range []struct {
+		kind   Kind
+		body   string
+		fields string
+		want   map[string]string
+	}{
+		{KindAddress, `{"reverse_ip":{"total":1,"domains":[]}}`, "hosted_domains,hosted_domains.total,ip",
+			map[string]string{"hosted_domains": "reverse_ip", "hosted_domains.total": "reverse_ip.total"}},
+		{KindASN, `{"reverse_asn":{"total":1,"domains":[]}}`, "hosted_domains.domains",
+			map[string]string{"hosted_domains.domains": "reverse_asn.domains"}},
+		{KindDomain, `{"reverse_ip":{"ip":"192.0.2.1","total":0,"domains":[]}}`, "cohosted_domains.ip",
+			map[string]string{"cohosted_domains.ip": "reverse_ip.ip"}},
+		// Served under both names, off the plan under both, and replaced by nothing.
+		{KindAddress, `{"reverse_ip":{"total":1},"hosted_domains":{"total":1}}`, "hosted_domains.total", map[string]string{}},
+		{KindAddress, `{"ip":"1.1.1.1"}`, "hosted_domains,cap_reached", map[string]string{}},
+	} {
+		var v any
+		if err := json.Unmarshal([]byte(c.body), &v); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Renamed(c.kind, v, strings.Split(c.fields, ",")); err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Renamed(%s, %s) = %v, %v, want %v", c.body, c.fields, got, err, c.want)
+		}
+	}
+}
+
+// isReplaced reports whether a kind's column is a member the API replaced.
+func isReplaced(kind Kind) func(string) bool {
+	return func(col string) bool {
+		_, ok := schemas[kind].successor(col)
+		return ok
 	}
 }
 

@@ -221,14 +221,16 @@ func noteSkipped(skipped iputil.Skipped) {
 }
 
 // leftOutNote says on standard error which of the --field selection the plan does
-// not include. Its answer is then {} or a '-', which reads as "nothing there"
-// to whoever does not know that a plan leaves fields out.
+// not include, and which the answer has under a newer name. Its answer is then {}
+// or a '-', which reads as "nothing there" to whoever does not know why.
 type leftOutNote struct {
 	fields []string
 	// open is, for each kind already seen, the fields no answer has settled yet.
-	open   map[lib.Kind][]string
-	out    []string
-	cached bool
+	open map[lib.Kind][]string
+	out  []string
+	// renamed is a line for each field to ask for by its newer name, in --field's order.
+	renamed []string
+	cached  bool
 }
 
 // judge reads each kind's answers until one settles every field, since one plan
@@ -249,6 +251,18 @@ func (n *leftOutNote) judge(kind lib.Kind, answer any, cached bool) {
 	if err != nil {
 		return
 	}
+	renamed, err := lib.Renamed(kind, answer, fields)
+	if err != nil {
+		return
+	}
+	for _, f := range fields {
+		if now, ok := renamed[f]; ok {
+			line := fmt.Sprintf("%s is now %s, so ask for that instead", f, now)
+			if !slices.Contains(n.renamed, line) {
+				n.renamed = append(n.renamed, line)
+			}
+		}
+	}
 	n.open[kind] = unsettled
 	for _, f := range out {
 		if !slices.Contains(n.out, f) {
@@ -259,6 +273,9 @@ func (n *leftOutNote) judge(kind lib.Kind, answer any, cached bool) {
 }
 
 func (n *leftOutNote) print() {
+	for _, line := range n.renamed {
+		fmt.Fprintln(os.Stderr, line)
+	}
 	if len(n.out) == 0 {
 		return
 	}

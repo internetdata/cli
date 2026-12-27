@@ -1135,6 +1135,9 @@ func TestASelectedFieldThePlanLacksIsNamed(t *testing.T) {
 		if ip == "9.5.0.5" {
 			answer["place"] = map[string]any{"category": "airport"}
 		}
+		if ip == "9.5.0.6" {
+			answer["reverse_ip"] = map[string]any{"total": 2, "domains": []string{"a.example", "b.example"}}
+		}
 		_ = json.NewEncoder(w).Encode(answer)
 	}))
 	t.Cleanup(api.Close)
@@ -1156,6 +1159,8 @@ func TestASelectedFieldThePlanLacksIsNamed(t *testing.T) {
 		{"a field the first answer cannot tell of", []string{"9.5.0.4", "9.5.0.5"}, []string{"place.name"},
 			"{\"place\":{}}\n{\"place\":{}}\n", strings.Replace(named, "ssh, web", "place.name", 1)},
 		{"a bogon, which no plan answers", []string{"10.0.0.1"}, []string{"user_agent"}, "{}\n", ""},
+		{"a field under the name it had before", []string{"9.5.0.6"}, []string{"hosted_domains.total"}, "{}\n",
+			"hosted_domains.total is now reverse_ip.total, so ask for that instead\n"},
 	} {
 		var stdout string
 		stderr, err := captureFile(t, &os.Stderr, func() error {

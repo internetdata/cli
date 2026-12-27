@@ -202,17 +202,6 @@ var WebFields = []string{
 	"first_seen", "last_seen",
 }
 
-// replaced is each member the API may send on no plan: reverse_ip and reverse_asn
-// under the names they had before, and cap_reached, since a lookup past a quota is
-// refused. Their CSV columns stay in place, but an answer without one says nothing
-// of the plan, so --show-absent does not list it and no note names it.
-var replaced = []string{"cap_reached", "cohosted_domains", "hosted_domains"}
-
-func isReplaced(field string) bool {
-	name, _, _ := strings.Cut(field, ".")
-	return slices.Contains(replaced, name)
-}
-
 // schema is how one kind of answer is listed: its columns, the fields the
 // readable block lists first, in order, and then its objects, each by its own
 // fields. A top-level field neither names, as cap_reached, comes after them.
@@ -230,6 +219,22 @@ type schema struct {
 	// AS that announces nothing has no prefixes, with a field of the same plan
 	// that every such answer has, or "" where nothing in the answer tells.
 	unserved map[string]string
+	// replaced is each member the API may send on no plan, with the one that holds
+	// its value now, or "" for cap_reached, since a lookup past a quota is refused.
+	// Its CSV column stays in place, but an answer without it says nothing of the
+	// plan by itself, so --show-absent does not list it.
+	replaced map[string]string
+}
+
+// successor is what replaced says of f, or of the object f is in, with f's own
+// place inside it: hosted_domains.total's is reverse_ip.total.
+func (s schema) successor(f string) (string, bool) {
+	name, rest, nested := strings.Cut(f, ".")
+	now, ok := s.replaced[name]
+	if nested && now != "" {
+		now += "." + rest
+	}
+	return now, ok
 }
 
 var schemas = map[Kind]schema{
@@ -245,6 +250,7 @@ var schemas = map[Kind]schema{
 			// Null for a place that moves, which the SDK reads as left out.
 			"place.latitude": "place.coord_precision", "place.longitude": "place.coord_precision",
 		},
+		replaced: map[string]string{"cap_reached": "", "hosted_domains": "reverse_ip"},
 	},
 	KindASN: {
 		columns: ASNColumns,
@@ -255,6 +261,7 @@ var schemas = map[Kind]schema{
 		objects:  []string{"whois"},
 		key:      "asn",
 		unserved: map[string]string{"prefixes": "num_prefixes4"},
+		replaced: map[string]string{"cap_reached": "", "hosted_domains": "reverse_asn"},
 	},
 	KindDomain: {
 		columns: DomainColumns,
@@ -267,6 +274,7 @@ var schemas = map[Kind]schema{
 		},
 		key:      "domain",
 		unserved: map[string]string{"ip_ranges.domains": "ip_ranges.total"},
+		replaced: map[string]string{"cap_reached": "", "cohosted_domains": "reverse_ip"},
 	},
 }
 
@@ -396,7 +404,11 @@ func LeftOut(kind Kind, v any, fields []string) (out, unsettled []string, err er
 		return nil, nil, err
 	}
 	for _, f := range fields {
-		if ValidateFields([]string{f}, kind) != nil || rec.carries(kind, f) || isReplaced(f) {
+		if ValidateFields([]string{f}, kind) != nil || rec.carries(kind, f) {
+			continue
+		}
+		// Under its new name it is there, or that one is missing for the plan too.
+		if now, ok := schemas[kind].successor(f); ok && (now == "" || rec.carries(kind, now)) {
 			continue
 		}
 		if rec.inEmptyObject(f) {
@@ -409,6 +421,23 @@ func LeftOut(kind Kind, v any, fields []string) (out, unsettled []string, err er
 		out = append(out, f)
 	}
 	return out, unsettled, nil
+}
+
+// Renamed is each selected field the answer lacks under that name and has under
+// the one that replaced it, keyed by the old name.
+func Renamed(kind Kind, v any, fields []string) (map[string]string, error) {
+	rec, err := Flatten(v)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, f := range fields {
+		now, ok := schemas[kind].successor(f)
+		if ok && now != "" && !rec.carries(kind, f) && rec.carries(kind, now) {
+			out[f] = now
+		}
+	}
+	return out, nil
 }
 
 // sign is what unserved says of f, or of the object f is in.
@@ -487,7 +516,8 @@ func (r Record) listed(s schema, absent, agentSent bool) []string {
 		if r[k].Present {
 			return true
 		}
-		return absent && !isReplaced(k) && (agentSent || !strings.HasPrefix(k, "user_agent."))
+		_, replaced := s.successor(k)
+		return absent && !replaced && (agentSent || !strings.HasPrefix(k, "user_agent."))
 	}
 	emit := func(k string) {
 		if listable(k) && !seen[k] {
