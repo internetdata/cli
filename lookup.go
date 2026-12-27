@@ -11,6 +11,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/pflag"
+	"golang.org/x/term"
 
 	iputil "github.com/mslmio/libgo-iputil"
 
@@ -107,6 +108,7 @@ func runLookup(ctx context.Context, args []string, opts lookupOpts) error {
 			ShowAbsent: opts.showAbsent,
 			AgentSent:  opts.agent != "",
 			Color:      !color.NoColor,
+			Terminal:   term.IsTerminal(int(os.Stdout.Fd())),
 			Errors:     os.Stderr,
 		})
 	}
@@ -409,6 +411,7 @@ func writeOne(ip string, answer *internetdata.Result, opts lookupOpts) error {
 		Fields:     opts.fields,
 		ShowAbsent: opts.showAbsent,
 		Color:      !color.NoColor,
+		Terminal:   term.IsTerminal(int(os.Stdout.Fd())),
 	})
 	if err := w.Write(lib.KindAddress, ip, answer); err != nil {
 		return err
