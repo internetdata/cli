@@ -78,6 +78,7 @@ func TestSignInGoesToTheApexAndTheRestToTheAPIHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer client.Close()
 	if _, err := client.Database().List(t.Context()); err == nil {
 		t.Fatal("the listing succeeded against an origin that refuses it")
 	}
