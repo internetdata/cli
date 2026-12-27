@@ -252,7 +252,8 @@ func TestPresentListsLocationAndAsnAfterTheDetails(t *testing.T) {
 	}
 }
 
-// --show-absent lists every field of the answer's kind, each in its place.
+// --show-absent lists every field of the answer's kind, each in its place, but a
+// member the API replaced, which no plan need answer.
 func TestAllListsEveryColumn(t *testing.T) {
 	for _, c := range []struct {
 		kind    Kind
@@ -264,10 +265,14 @@ func TestAllListsEveryColumn(t *testing.T) {
 		{KindDomain, `{"domain":"example.com"}`, DomainColumns},
 	} {
 		got := flattenJSON(t, c.body).All(c.kind, true)
-		if len(got) != len(c.columns) {
-			t.Errorf("%s: All lists %d fields, want every column (%d): %v", c.body, len(got), len(c.columns), got)
+		want := slices.DeleteFunc(slices.Clone(c.columns), isReplaced)
+		if len(want) == len(c.columns) {
+			t.Fatalf("%s: no column of this kind is a replaced member", c.body)
 		}
-		for _, col := range c.columns {
+		if len(got) != len(want) {
+			t.Errorf("%s: All lists %d fields, want every column (%d): %v", c.body, len(got), len(want), got)
+		}
+		for _, col := range want {
 			if !slices.Contains(got, col) {
 				t.Errorf("%s: All leaves out %s", c.body, col)
 			}
@@ -276,7 +281,7 @@ func TestAllListsEveryColumn(t *testing.T) {
 	// user_agent only for a lookup that sent an agent, since no plan answers it to one that did not.
 	got := flattenJSON(t, `{"ip":"1.1.1.1","is_bogon":false}`).All(KindAddress, false)
 	agentless := slices.DeleteFunc(slices.Clone(Columns), func(col string) bool {
-		return strings.HasPrefix(col, "user_agent.")
+		return strings.HasPrefix(col, "user_agent.") || isReplaced(col)
 	})
 	if len(got) != len(agentless) {
 		t.Errorf("no agent sent: All lists %d fields, want %d: %v", len(got), len(agentless), got)
@@ -402,8 +407,9 @@ func TestValidateAndExpandFields(t *testing.T) {
 // list after the records rather than after the objects.
 func TestAllListsADomainInTheAnswersOrder(t *testing.T) {
 	got := flattenJSON(t, `{"domain":"example.com"}`).All(KindDomain, false)
-	if !reflect.DeepEqual(got, DomainColumns) {
-		t.Errorf("got %v\nwant %v", got, DomainColumns)
+	want := slices.DeleteFunc(slices.Clone(DomainColumns), isReplaced)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v\nwant %v", got, want)
 	}
 }
 
@@ -510,6 +516,10 @@ func TestLeftOutIsWhatThePlanDoesNotInclude(t *testing.T) {
 		{KindAddress, paid, "ssh,web,is_ssh,ssh.port", "", "ssh.port"},
 		// A lookup that sent no agent, one without a key, and an AS's field.
 		{KindAddress, free, "user_agent,user_agent.kind,cap_reached,registry", "", ""},
+		// The API may stop sending a member it replaced, on any plan.
+		{KindAddress, paid, "hosted_domains,hosted_domains.total,cap_reached", "", ""},
+		{KindASN, `{"asn":9009,"reverse_asn":{"total":1}}`, "hosted_domains.domains,reverse_asn", "", ""},
+		{KindDomain, `{"domain":"example.com"}`, "cohosted_domains,reverse_ip", "reverse_ip", ""},
 		// A place that moves has no point on any plan.
 		{KindAddress, moving, point, "", ""},
 		{KindAddress, placed, point, point, ""},

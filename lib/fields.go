@@ -202,6 +202,17 @@ var WebFields = []string{
 	"first_seen", "last_seen",
 }
 
+// replaced is each member the API may send on no plan: reverse_ip and reverse_asn
+// under the names they had before, and cap_reached, since a lookup past a quota is
+// refused. Their CSV columns stay in place, but an answer without one says nothing
+// of the plan, so --show-absent does not list it and no note names it.
+var replaced = []string{"cap_reached", "cohosted_domains", "hosted_domains"}
+
+func isReplaced(field string) bool {
+	name, _, _ := strings.Cut(field, ".")
+	return slices.Contains(replaced, name)
+}
+
 // schema is how one kind of answer is listed: its columns, the fields the
 // readable block lists first, in order, and then its objects, each by its own
 // fields. A top-level field neither names, as cap_reached, comes after them.
@@ -229,8 +240,8 @@ var schemas = map[Kind]schema{
 		key:     "ip",
 		entries: map[string][]string{"web": WebFields},
 		unserved: map[string]string{
-			// Only a key's answer carries the first, and only a lookup sending an agent the second.
-			"cap_reached": "", "user_agent": "",
+			// Only a lookup sending an agent has it.
+			"user_agent": "",
 			// Null for a place that moves, which the SDK reads as left out.
 			"place.latitude": "place.coord_precision", "place.longitude": "place.coord_precision",
 		},
@@ -243,7 +254,7 @@ var schemas = map[Kind]schema{
 		},
 		objects:  []string{"whois"},
 		key:      "asn",
-		unserved: map[string]string{"cap_reached": "", "prefixes": "num_prefixes4"},
+		unserved: map[string]string{"prefixes": "num_prefixes4"},
 	},
 	KindDomain: {
 		columns: DomainColumns,
@@ -255,7 +266,7 @@ var schemas = map[Kind]schema{
 			"ip_ranges", "disposable", "web", "redirects", "backlinks",
 		},
 		key:      "domain",
-		unserved: map[string]string{"cap_reached": "", "ip_ranges.domains": "ip_ranges.total"},
+		unserved: map[string]string{"ip_ranges.domains": "ip_ranges.total"},
 	},
 }
 
@@ -385,7 +396,7 @@ func LeftOut(kind Kind, v any, fields []string) (out, unsettled []string, err er
 		return nil, nil, err
 	}
 	for _, f := range fields {
-		if ValidateFields([]string{f}, kind) != nil || rec.carries(kind, f) {
+		if ValidateFields([]string{f}, kind) != nil || rec.carries(kind, f) || isReplaced(f) {
 			continue
 		}
 		if rec.inEmptyObject(f) {
@@ -443,7 +454,8 @@ func (r Record) Present(kind Kind) []string {
 // All lists what Present does and, each in its place among them, the fields
 // this answer does not carry, which is what --show-absent prints. An address's
 // user_agent is among them only when the lookup sent an agent: without one, no
-// plan answers it, and listing it would say the plan left it out.
+// plan answers it, and listing it would say the plan left it out. For the same
+// reason a replaced member is never among them.
 func (r Record) All(kind Kind, agentSent bool) []string {
 	return r.listed(schemas[kind], true, agentSent)
 }
@@ -475,7 +487,7 @@ func (r Record) listed(s schema, absent, agentSent bool) []string {
 		if r[k].Present {
 			return true
 		}
-		return absent && (agentSent || !strings.HasPrefix(k, "user_agent."))
+		return absent && !isReplaced(k) && (agentSent || !strings.HasPrefix(k, "user_agent."))
 	}
 	emit := func(k string) {
 		if listable(k) && !seen[k] {
