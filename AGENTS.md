@@ -56,7 +56,8 @@ describes and downloads the databases.
   type. So `-f web.port` is refused, with an error naming `web`. No other list
   is spread: an AS's `prefixes` can hold 20,000 a family.
   The block spells control characters out (`printable`), since a title or a
-  banner is whatever the looked-up server sends.
+  banner is whatever the looked-up server sends, and so does CSV when standard
+  output is a terminal (2.7.1): a file or a pipe gets each cell as answered.
 - **A `--field` the plan leaves out is named once on standard error** (2.7.0,
   `leftOutNote`), as its `{}` or `-` reads as "nothing there". The first answer
   of each kind that tells decides, never a bogon's, a capped one or an empty
@@ -131,10 +132,18 @@ describes and downloads the databases.
 
 - **A test takes its config directory from `isolateConfig`**, never
   `XDG_CONFIG_HOME` alone, which Go reads on Linux only: on a Mac the tests then
-  share, and write, the developer's real settings. ci.yml's `macos` job runs them
-  there.
+  share, and write, the developer's real settings. ci.yml's `systems` job runs
+  them there.
 - **`login` checks a key at the API it stores it with, said outright** (2.7.0): left
   to `ResolveBaseURL`, another session holding the same key lent its own.
+- **A download arrives in `<out>.part`, locked from before its first byte until
+  it is moved** (2.7.1): two runs to one file otherwise swap bytes between one's
+  check and its move. After the lock, `stillAt` asks whether the name still means
+  the file that was locked, since the run before may have moved it into place in
+  between. Never close it before the rename, which drops the lock: on Windows
+  `openShared` is what lets an open file be renamed. The lock differs by system
+  (`lock_*.go`), so ci.yml's `systems` job runs the tests on Windows too. There
+  `whenFree` waits for another run that has the settings open.
 - **The snap holds the release's own linux archives, never a build of its own**
   (2.7.0): `scripts/update-snap.sh` fills `snap/snapcraft.yaml.tmpl` and packs one
   tree per architecture, since snapcraft's destructive mode builds in place. An

@@ -1,18 +1,25 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	internetdata "github.com/internetdata/sdk-go/v3"
+	"github.com/spf13/pflag"
 )
 
 // The API reads a license whose term has not begun as `expired`, beside the
@@ -49,28 +56,26 @@ func TestLicenseTerm(t *testing.T) {
 }
 
 // A database API whose live build moves on cue: Checksums answers sums[0] until published, then sums[1], and
-// DownloadFile writes file, then runs onDownload, as a build published during the transfer would. Once refused
-// is set, Checksums fails with it.
+// Download writes file, then runs onDownload, as a build published during the transfer would. Once refused
+// is set, Checksums fails with it, and Download with failed, once file is written.
 type fakeFiles struct {
 	file       []byte
 	sums       []string
 	published  bool
 	refused    error
+	failed     error
 	onDownload func(f *fakeFiles)
 }
 
-func (f *fakeFiles) Download(context.Context, string, internetdata.Format, io.Writer) (int64, error) {
-	return 0, nil
-}
-
-func (f *fakeFiles) DownloadFile(_ context.Context, _ string, _ internetdata.Format, path string) (int64, error) {
-	if err := os.WriteFile(path, f.file, 0o644); err != nil {
-		return 0, err
+func (f *fakeFiles) Download(_ context.Context, _ string, _ internetdata.Format, dst io.Writer) (int64, error) {
+	n, err := dst.Write(f.file)
+	if err == nil {
+		err = f.failed
 	}
 	if f.onDownload != nil {
 		f.onDownload(f)
 	}
-	return int64(len(f.file)), nil
+	return int64(n), err
 }
 
 func (f *fakeFiles) Checksums(context.Context, string, internetdata.Format) (*internetdata.Checksums, error) {
@@ -165,6 +170,169 @@ func TestDownloadIsKeptWhenAskingAgainSaysNothing(t *testing.T) {
 				t.Errorf("%s: %s holds %q (%v), want %q", reason, path, got, err, want)
 			}
 		}
+	}
+}
+
+// Two runs downloading to one file, a nightly job's and one started by hand: the second is refused, whether or
+// not either checks its file, and the first is what it would be alone.
+func TestDownloadIsRefusedWhileAnotherWritesTheFile(t *testing.T) {
+	for _, noVerify := range []bool{false, true} {
+		a := []byte("build a")
+		out := filepath.Join(t.TempDir(), "x.csv.gz")
+		other := &fakeFiles{file: []byte("cut sho"), sums: []string{sum256(a)}}
+		f := &fakeFiles{file: a, sums: []string{sum256(a)}, onDownload: func(*fakeFiles) {
+			for _, unchecked := range []bool{false, true} {
+				err := dbDownload(context.Background(), other, "x_v1", "csvgz", out, false, unchecked)
+				if err == nil || !strings.Contains(err.Error(), "another download to "+out) {
+					t.Errorf("the second run ended with %v, want it refused", err)
+				}
+			}
+		}}
+		if err := dbDownload(context.Background(), f, "x_v1", "csvgz", out, false, noVerify); err != nil {
+			t.Fatal(err)
+		}
+		holdsOnly(t, filepath.Dir(out), "x.csv.gz", a)
+	}
+}
+
+// Many runs at once, each with a file of its own: whichever finish, the file in place is one run's whole.
+func TestDownloadsAtOnceNeverMixTheirBytes(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "x.csv.gz")
+	var done atomic.Int64
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			own := bytes.Repeat([]byte{byte('a' + i)}, 1000*(i+1))
+			for range 10 {
+				f := &fakeFiles{file: own, sums: []string{sum256(own)}}
+				err := dbDownload(context.Background(), f, "x_v1", "csvgz", out, false, false)
+				if err == nil {
+					done.Add(1)
+				} else if runtime.GOOS != "windows" && !strings.Contains(err.Error(), "ther download") {
+					t.Error(err)
+				}
+				if got, err := os.ReadFile(out); err == nil && len(got) != 1000*int(got[0]-'a'+1) {
+					t.Errorf("%d bytes of %q in place, want one run's whole file", len(got), got[0])
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if done.Load() == 0 {
+		t.Error("no download finished")
+	}
+}
+
+// A run can open the file just before the run holding it moves it into place. Locking that one next, it would
+// write into the finished download, so the file a run gets is always the one still waiting to be checked.
+func TestTheFileARunHoldsIsNeverOneInPlace(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "x.csv.gz")
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 2000 {
+				file, err := openPart(out)
+				if err != nil {
+					continue
+				}
+				if !stillAt(file, out+".part") {
+					t.Error("a run holds a file that was moved into place")
+				}
+				_ = rename(file.Name(), out)
+				_ = file.Close()
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// A download that breaks off leaves the old file alone, and the one an earlier run kept unchecked, and nothing
+// of its own. The next good one goes into place whole, over what a killed run left.
+func TestAFailedDownloadLeavesTheOldFiles(t *testing.T) {
+	a, b := []byte("build a"), []byte("build b")
+	for _, noVerify := range []bool{false, true} {
+		out := filepath.Join(t.TempDir(), "x.csv.gz")
+		kept := map[string][]byte{out: a, out + ".unchecked": []byte("kept, and whole")}
+		for path, body := range kept {
+			if err := os.WriteFile(path, body, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, arrived := range []string{"cut sho", ""} {
+			f := &fakeFiles{file: []byte(arrived), sums: []string{sum256(a)}, failed: errors.New("connection reset")}
+			if err := dbDownload(context.Background(), f, "x_v1", "csvgz", out, false, noVerify); err == nil {
+				t.Error("a failed download passed")
+			}
+		}
+		if _, err := os.Stat(out + ".part"); !os.IsNotExist(err) {
+			t.Errorf("a failed download left its file: %v", err)
+		}
+
+		if err := os.WriteFile(out+".part", []byte("longer than the next build"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f := &fakeFiles{file: b, sums: []string{sum256(b)}}
+		if err := dbDownload(context.Background(), f, "x_v1", "csvgz", out, false, noVerify); err != nil {
+			t.Fatal(err)
+		}
+		kept[out] = b
+		for path, want := range kept {
+			if got, err := os.ReadFile(path); err != nil || string(got) != string(want) {
+				t.Errorf("%s holds %q (%v), want %q", path, got, err, want)
+			}
+		}
+	}
+}
+
+// In a folder others write to, a link under the name a download arrives in must not have it write over what
+// the link names.
+func TestDownloadFollowsNoLink(t *testing.T) {
+	dir := t.TempDir()
+	out, theirs := filepath.Join(dir, "x.csv.gz"), filepath.Join(dir, "theirs")
+	if err := os.WriteFile(theirs, []byte("theirs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(theirs, out+".part"); err != nil {
+		t.Skip(err)
+	}
+	f := &fakeFiles{file: []byte("build a"), sums: []string{sum256([]byte("build a"))}}
+	if err := dbDownload(context.Background(), f, "x_v1", "csvgz", out, false, false); err == nil {
+		t.Error("a download through a link passed")
+	}
+	if got, err := os.ReadFile(theirs); err != nil || string(got) != "theirs" {
+		t.Errorf("the linked file holds %q (%v)", got, err)
+	}
+}
+
+// A download can take an hour, and a lookup in another terminal has to get the answer cache meanwhile.
+func TestADatabaseCommandLeavesTheCacheFree(t *testing.T) {
+	isolateConfig(t)
+	savedArgs, savedFlags, savedConfig := os.Args, pflag.CommandLine, gConfig
+	savedKey, savedBaseURL, savedNoCache := fKey, fBaseURL, fNoCache
+	t.Cleanup(func() {
+		os.Args, pflag.CommandLine, gConfig = savedArgs, savedFlags, savedConfig
+		fKey, fBaseURL, fNoCache = savedKey, savedBaseURL, savedNoCache
+	})
+	asked := false
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked = true
+		cache, err := OpenCache("key", "", time.Hour)
+		if err != nil {
+			t.Errorf("the cache is not free while a database command runs: %v", err)
+		}
+		_ = cache.Close()
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer api.Close()
+
+	gConfig = NewConfig()
+	pflag.CommandLine = pflag.NewFlagSet("test", pflag.ContinueOnError)
+	os.Args = []string{"internetdata", "db", "url", "x_v1", "--key", "key", "--base-url", api.URL}
+	if err := cmdDatabase(); err == nil {
+		t.Error("a 404 passed")
+	}
+	if !asked {
+		t.Error("the command asked the API nothing")
 	}
 }
 

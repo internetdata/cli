@@ -144,7 +144,12 @@ func readConfig(path string) (Config, error) {
 	if err := private(path); err != nil {
 		return Config{}, err
 	}
-	data, err := os.ReadFile(path)
+	var data []byte
+	err := whenFree(func() error {
+		var err error
+		data, err = os.ReadFile(path)
+		return err
+	})
 	if err != nil {
 		return Config{}, err
 	}
@@ -214,7 +219,7 @@ func SaveConfig(cfg Config) error {
 		err = closeErr
 	}
 	if err == nil {
-		err = os.Rename(tmp.Name(), path)
+		err = rename(tmp.Name(), path)
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())

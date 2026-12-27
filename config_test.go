@@ -188,6 +188,9 @@ func TestConfigFilePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no such permissions: a user's folder is theirs alone")
+	}
 	if perm := st.Mode().Perm(); perm != 0o600 {
 		t.Errorf("config file is %o, want 600", perm)
 	}
@@ -403,16 +406,22 @@ func TestNewClientStampsTheSessionItUses(t *testing.T) {
 
 // Two saves at once must leave one of them, never a mix: with a single shared
 // temp file, one save renames the other's half-written copy into place, or
-// finds it already gone.
+// finds it already gone. Nor may a command that starts meanwhile fail to read it.
 func TestSaveConfigConcurrently(t *testing.T) {
 	isolateConfig(t)
 	cfg := NewConfig()
 	cfg.Sessions["work"] = &Session{Key: "key-work"}
 
 	var wg sync.WaitGroup
-	errs := make(chan error, 16)
+	errs := make(chan error, 16*5*2)
 	for range 16 {
-		wg.Go(func() { errs <- SaveConfig(cfg) })
+		wg.Go(func() {
+			for range 5 {
+				errs <- SaveConfig(cfg)
+				_, err := LoadConfig()
+				errs <- err
+			}
+		})
 	}
 	wg.Wait()
 	close(errs)
