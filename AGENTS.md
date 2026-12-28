@@ -37,7 +37,10 @@ describes and downloads the databases.
   `ip_ranges.domains` after `ip_ranges.ipv4`, and 2.4.0 `is_place` after
   `is_bittorrent` and `place.*` after `bittorrent.*`; 2.7.0 put
   `place.coord_precision` after `place.longitude` and `place.region` after
-  `place.city`. Place the next field as
+  `place.city`, and 2.8.0 `resproxy.match` and `mobproxy.match` before each
+  one's `provider`. The SDK gives `dcproxy` a `match` too, since the three share
+  a type, and the API never answers it: no column, and
+  `TestColumnsAreTheSDKsFields` exempts it by name. Place the next field as
   you would recommend, the answer's order first, never by these alone. 1.11.0 put an
   address's `user_agent.*` before the plan-state flags, moving them three right
   (Uman's choice over appending; the answer only to `--user-agent`, sent with
@@ -82,13 +85,22 @@ describes and downloads the databases.
   `basics` takes the answer back out beside its error, so each writer prints it
   and `runLookup` (and `myip`) return `quota_exceeded` once everything is
   printed, exit 1. It is a 200, never a spent quota's 429, so `unlessSpent`
-  keeps asking. Never cached (`reduced`). Since 2026-12-04 the API sends none:
+  keeps asking. Never cached (`PutBatch` skips an answer with an error). Since 2026-12-04 the API sends none:
   past any quota it refuses with that 429 instead, so this path serves only an
   older API's answer, and 2.1.1's help and README describe the refusal alone,
   each example a free key's answer, and no text shows a lookup without a
   key. sdk-go v3 reads a member the answer
-  left out as nil, so 1.x's record of them (`u` in a cache entry) is gone, and an
-  entry still carrying one is a miss (`Cache.Get`).
+  left out as nil, where 1.x's read it as `false` or `""`. Nothing here reads the
+  deprecated `CapReached`: the error beside the answer says it.
+- **A cache entry carries `entryFormat`, and one of another number, or of none, is
+  a miss** (2.8.0): an entry holds only what the sdk-go that fetched it could
+  read, so an older version's lacks a new member, which `-f` would then say the
+  plan leaves out. Raise it when sdk-go gains a member of an object the answer
+  already had.
+- **Versions 1.5.0 to 1.11.1 fail every address lookup** since the API stopped
+  sending `cap_reached` (2026-12-27): their sdk-go refuses an answer without it.
+  The README and CHANGELOG.md say to update. 1.11.2 and later read the answer
+  either way.
 - **The AS whois record is a map in the SDK**, so its 39 columns come from the
   record the spec's paid example documents, and
   `TestASNWhoisColumnsAreTheDocumentedKeys` holds them to that answer's keys,

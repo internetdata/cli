@@ -64,11 +64,11 @@ const paidAnswer = `{
 const proxyAnswer = `{
   "ip":"217.80.249.248","is_bogon":false,"is_resproxy":true,"is_dcproxy":false,"is_mobproxy":true,
   "is_pubproxy":true,
-  "resproxy":{"provider":"","provider_name":"","first_seen":"2026-07-16","last_seen":"2026-10-12",
-    "hits":120,"hits_days_pct":19,"providers_num":18},
+  "resproxy":{"match":"address","provider":"","provider_name":"","first_seen":"2026-07-16",
+    "last_seen":"2026-10-12","hits":120,"hits_days_pct":19,"providers_num":18},
   "dcproxy":{},
-  "mobproxy":{"provider":"p","provider_name":"P","first_seen":"2026-09-30","last_seen":"2026-10-11",
-    "hits":3,"hits_days_pct":2,"providers_num":1},
+  "mobproxy":{"match":"block","provider":"p","provider_name":"P","first_seen":"2026-09-30",
+    "last_seen":"2026-10-11","hits":3,"hits_days_pct":2,"providers_num":1},
   "pubproxy":{"entry":false,"exit":true,"protocols":["socks5"],"num_ports":0,"num_proxies":1,
     "last_seen":"2026-10-17","last_usable":"2026-10-17"}
 }`
@@ -445,6 +445,11 @@ func TestColumnsAreTheSDKsFields(t *testing.T) {
 		}
 		for k := range rec {
 			if c.kind == KindASN && k == "whois" {
+				continue
+			}
+			// The SDK has one type for the three proxy objects, and the API answers
+			// match on the other two alone: a column would read as the plan's gap.
+			if c.kind == KindAddress && k == "dcproxy.match" {
 				continue
 			}
 			if !named[k] {

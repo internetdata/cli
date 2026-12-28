@@ -43,7 +43,8 @@ const (
 // and place after bittorrent, the answer's order, moving every column after
 // is_bittorrent; 2.7.0 put place.coord_precision after place.longitude and
 // place.region after place.city, the answer's order, moving every column after
-// place.longitude.
+// place.longitude; 2.8.0 put resproxy.match and mobproxy.match before each one's
+// provider, the answer's order, moving every column from resproxy.provider.
 var Columns = []string{
 	"ip",
 	"is_bogon",
@@ -72,11 +73,11 @@ var Columns = []string{
 	"vpn.provider", "vpn.provider_name", "vpn.confidence", "vpn.last_seen",
 	"tor.provider", "tor.provider_name", "tor.confidence", "tor.last_seen",
 	"relay.provider", "relay.provider_name", "relay.confidence", "relay.last_seen",
-	"resproxy.provider", "resproxy.provider_name", "resproxy.first_seen", "resproxy.last_seen",
+	"resproxy.match", "resproxy.provider", "resproxy.provider_name", "resproxy.first_seen", "resproxy.last_seen",
 	"resproxy.hits", "resproxy.hits_days_pct", "resproxy.providers_num",
 	"dcproxy.provider", "dcproxy.provider_name", "dcproxy.first_seen", "dcproxy.last_seen",
 	"dcproxy.hits", "dcproxy.hits_days_pct", "dcproxy.providers_num",
-	"mobproxy.provider", "mobproxy.provider_name", "mobproxy.first_seen", "mobproxy.last_seen",
+	"mobproxy.match", "mobproxy.provider", "mobproxy.provider_name", "mobproxy.first_seen", "mobproxy.last_seen",
 	"mobproxy.hits", "mobproxy.hits_days_pct", "mobproxy.providers_num",
 	"ispproxy.provider", "ispproxy.provider_name", "ispproxy.first_seen", "ispproxy.last_seen",
 	"ispproxy.confidence",
