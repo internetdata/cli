@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -154,46 +156,36 @@ func TestCacheForgetsAnExpiredAnswer(t *testing.T) {
 	}
 }
 
-// An answer cut to the basics past a free key's day, a paid key's quota or its
-// overage cap is not cached, so the lookup after the reset, a subscription or a
-// raised cap asks again and gets every field.
+// An answer cut to the basics past a quota or an overage cap comes with an error
+// and is not cached, so the lookup after the reset, a subscription or a raised
+// cap asks again and gets every field.
 func TestCacheSkipsACappedAnswer(t *testing.T) {
 	isolateConfig(t)
-	yes, no := true, false
-	answers := []struct {
-		ip         string
-		capReached *bool
-		cached     bool
-	}{
-		{"45.83.91.2", &yes, false},
-		{"45.83.91.4", &no, true},
-		{"45.83.91.5", nil, true},
-	}
-
 	cache, err := OpenCache("k", "", time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cache.Close()
-	batch := make(map[string]Answer, len(answers))
-	for _, a := range answers {
-		batch[a.ip] = Answer{Result: &internetdata.Result{LookupResponse: internetdata.LookupResponse{
-			IP: a.ip, CapReached: a.capReached,
-		}}}
+	answer := func(ip string, err error) Answer {
+		return Answer{Result: &internetdata.Result{LookupResponse: internetdata.LookupResponse{IP: ip}}, Err: err}
 	}
-	cache.PutBatch(batch, "")
-	for _, a := range answers {
-		if got := cache.Get(a.ip, "") != nil; got != a.cached {
-			t.Errorf("%s: cached is %v, want %v", a.ip, got, a.cached)
-		}
+	cache.PutBatch(map[string]Answer{
+		"45.83.91.2": answer("45.83.91.2", errors.New("quota_exceeded")),
+		"45.83.91.4": answer("45.83.91.4", nil),
+	}, "")
+	if cache.Get("45.83.91.2", "") != nil {
+		t.Error("a capped answer was cached")
+	}
+	if cache.Get("45.83.91.4", "") == nil {
+		t.Error("a whole answer was not cached")
 	}
 }
 
-// A 1.x CLI cached an answer that left out a member its SDK read as false or ""
-// with that answer's false or "", and a record of what it left out. Such an
-// entry is a miss, or this CLI would print the member as served; one that left
-// nothing out is served.
-func TestCacheMissesAnEntryWithMembersHeldAsFalse(t *testing.T) {
+// An older CLI's entry holds only what its SDK read of the answer: 1.x kept a
+// member left out as false or "", with a record of it, and one before 2.8.0 a
+// proxy object without its match. This CLI would print either as the plan's
+// answer, so an entry of another format, or of none, is a miss.
+func TestCacheMissesAnEntryOfAnotherFormat(t *testing.T) {
 	isolateConfig(t)
 	cache, err := OpenCache("", "", time.Hour)
 	if err != nil {
@@ -201,25 +193,24 @@ func TestCacheMissesAnEntryWithMembersHeldAsFalse(t *testing.T) {
 	}
 	defer cache.Close()
 	now, _ := json.Marshal(time.Now())
-	entries := map[string]string{
-		"9.4.0.1": `{"c":` + string(now) + `,"r":{"ip":"9.4.0.1","is_bot":false},"u":["is_bot"]}`,
-		"9.4.0.2": `{"c":` + string(now) + `,"r":{"ip":"9.4.0.2","is_bot":false}}`,
-	}
-	if err := cache.db.Update(func(tx *bbolt.Tx) error {
-		for ip, raw := range entries {
-			if err := tx.Bucket(cache.bucket).Put([]byte(ip), []byte(raw)); err != nil {
-				return err
-			}
+	for name, entry := range map[string]struct {
+		rest   string
+		served bool
+	}{
+		"1.x":        {`"r":{"ip":"9.4.0.1","is_bot":false},"u":["is_bot"]`, false},
+		"2.7.1":      {`"r":{"ip":"9.4.0.1","is_resproxy":true,"resproxy":{"provider":"p","hits":3}}`, false},
+		"a later":    {fmt.Sprintf(`"r":{"ip":"9.4.0.1"},"v":%d`, entryFormat+1), false},
+		"this one's": {fmt.Sprintf(`"r":{"ip":"9.4.0.1"},"v":%d`, entryFormat), true},
+	} {
+		raw := `{"c":` + string(now) + `,` + entry.rest + `}`
+		if err := cache.db.Update(func(tx *bbolt.Tx) error {
+			return tx.Bucket(cache.bucket).Put([]byte("9.4.0.1"), []byte(raw))
+		}); err != nil {
+			t.Fatal(err)
 		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if cache.Get("9.4.0.1", "") != nil {
-		t.Error("an entry recording a member left out was served")
-	}
-	if got := cache.Get("9.4.0.2", ""); got == nil || got.Result.IsBot == nil || *got.Result.IsBot {
-		t.Errorf("an entry that left nothing out read %+v", got)
+		if got := cache.Get("9.4.0.1", "") != nil; got != entry.served {
+			t.Errorf("%s entry: served is %v, want %v", name, got, entry.served)
+		}
 	}
 }
 

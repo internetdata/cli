@@ -416,7 +416,7 @@ var errNothingFound = errors.New("no addresses found in the input; expected an I
 var errUnanswered = errors.New("not every address was answered")
 
 // writeOne renders one address's answer in the chosen format.
-func writeOne(ip string, answer *internetdata.Result, opts lookupOpts) error {
+func writeOne(ip string, answer Answer, opts lookupOpts) error {
 	format := opts.format
 	if format == "" {
 		format = lib.Format(gConfig.Format)
@@ -430,15 +430,15 @@ func writeOne(ip string, answer *internetdata.Result, opts lookupOpts) error {
 		Color:      !color.NoColor,
 		Terminal:   term.IsTerminal(int(os.Stdout.Fd())),
 	})
-	if err := w.Write(lib.KindAddress, ip, answer); err != nil {
+	if err := w.Write(lib.KindAddress, ip, answer.Result); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {
 		return err
 	}
-	if !answer.IsBogon && !internetdata.BoolValue(answer.CapReached) {
+	if answer.Err == nil && !answer.Result.IsBogon {
 		leftOut := leftOutNote{fields: opts.fields}
-		leftOut.judge(lib.KindAddress, answer, false)
+		leftOut.judge(lib.KindAddress, answer.Result, false)
 		leftOut.print()
 	}
 	return nil

@@ -60,7 +60,7 @@ func cmdMyIP() error {
 	if result == nil {
 		return explain(err)
 	}
-	if err := writeOne(result.IP, result, opts); err != nil {
+	if err := writeOne(result.IP, Answer{Result: result, Err: err}, opts); err != nil {
 		return err
 	}
 	return explain(err)

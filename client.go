@@ -189,7 +189,7 @@ func (c *Client) LookupBatch(
 		out[ip] = answerOf(entry)
 		// Errors are never cached: a 429 or a dropped connection is a fact
 		// about this moment, and caching it would make the next run report a
-		// failure that is no longer happening. Nor is a capped answer (reduced).
+		// failure that is no longer happening. Nor is a capped answer (PutBatch).
 		if entry.Err == nil && entry.Result != nil && !entry.Result.IsBogon {
 			fresh[ip] = out[ip]
 		}

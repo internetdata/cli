@@ -40,10 +40,16 @@ type entry struct {
 	Created time.Time `json:"c"`
 	// Result is the answer exactly as the SDK returned it.
 	Result *internetdata.Result `json:"r"`
-	// Held is what a 1.x CLI recorded of an answer that left out members its SDK
-	// read as false or "". Such an entry is a miss, as this one would print them.
-	Held []string `json:"u,omitempty"`
+	// Format is entryFormat as the CLI that wrote the entry had it, absent before 2.8.0.
+	Format int `json:"v,omitempty"`
 }
+
+// entryFormat marks an entry this version reads as the API answered it; one with
+// any other number is a miss. An entry holds only what the SDK that fetched it
+// could read, so one from before 2.8.0 lacks a proxy object's match, which would
+// read as the plan leaving it out. Raise it when sdk-go gains a member of an
+// object the answer already had.
+const entryFormat = 1
 
 // CachePath is the cache database file.
 func CachePath() (string, error) {
@@ -125,7 +131,7 @@ func (c *Cache) Get(ip, agent string) *Answer {
 		found = &e
 		return nil
 	})
-	if found == nil || found.Result == nil || len(found.Held) > 0 {
+	if found == nil || found.Result == nil || found.Format != entryFormat {
 		return nil
 	}
 	if time.Since(found.Created) > c.ttl {
@@ -138,10 +144,13 @@ func (c *Cache) Get(ip, agent string) *Answer {
 }
 
 // PutBatch stores many answers to lookups sending agent in one transaction,
-// skipping a reduced one.
+// skipping one that came with an error. That is a capped answer, the basics an
+// older API served past an organization's quota or overage cap: it is unbilled,
+// so caching it saves nothing, and a cached one would outlive the quota's reset,
+// a new subscription or a raised cap.
 //
-// Errors are swallowed by design. A full disk or a read-only home directory
-// should not fail a lookup that already succeeded.
+// Failing to store one is no error, by design. A full disk or a read-only home
+// directory should not fail a lookup that already succeeded.
 //
 // bbolt starts a new mmap-backed write transaction per Update, so a bulk run
 // doing one per address is dominated by transaction overhead rather than by the
@@ -157,10 +166,10 @@ func (c *Cache) PutBatch(results map[string]Answer, agent string) {
 			return nil
 		}
 		for ip, answer := range results {
-			if answer.Result == nil || reduced(answer.Result) {
+			if answer.Result == nil || answer.Err != nil {
 				continue
 			}
-			raw, err := json.Marshal(entry{Created: now, Result: answer.Result})
+			raw, err := json.Marshal(entry{Created: now, Result: answer.Result, Format: entryFormat})
 			if err != nil {
 				continue
 			}
@@ -182,14 +191,6 @@ func entryKey(ip, agent string) []byte {
 	}
 	sum := sha256.Sum256([]byte(agent))
 	return []byte(ip + "|" + hex.EncodeToString(sum[:8]))
-}
-
-// reduced reports an answer with cap_reached true, the basics an older API served
-// past an organization's quota or overage cap. It is unbilled, so caching it
-// saves nothing, and a cached one would outlive the quota's reset, a new
-// subscription or a raised cap.
-func reduced(r *internetdata.Result) bool {
-	return internetdata.BoolValue(r.CapReached)
 }
 
 // CacheStats is what `cache info` reports.
