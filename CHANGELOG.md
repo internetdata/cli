@@ -2,7 +2,7 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
-Versions 1.5.0 to 1.11.1 can't read the API's answers for an address any more, and print `server_error (HTTP 200)` for each one. Update to 1.11.2 or later.
+Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer. Update to 1.11.2 or later.
 
 ## 2.8.0 - 2026-12-28
 

@@ -13,7 +13,7 @@ Look up what every InternetData database says about an IP address - where it is,
 
 Start with a free key: `internetdata signup` creates an account and signs this machine in. A free key answers where an address is, the AS behind it, its hostname, and whether it is a Tor node, a relay or anycast, one address per request, on your organization's quota. Past the quota a lookup is refused, and exits 1, until the quota resets. A paid plan answers more fields, at the volume you need, and looks addresses up in batches of up to 1,000. See [pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=cli).
 
-If `internetdata version` prints 1.11.1 or older, update the CLI the way you installed it. Versions 1.5.0 to 1.11.1 can't read the API's answers any more, and print `server_error (HTTP 200)` for every address.
+If `internetdata version` prints 1.11.1 or older, update the CLI the way you installed it. Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer.
 
 ### macOS
 

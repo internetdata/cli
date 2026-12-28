@@ -97,10 +97,11 @@ describes and downloads the databases.
   read, so an older version's lacks a new member, which `-f` would then say the
   plan leaves out. Raise it when sdk-go gains a member of an object the answer
   already had.
-- **Versions 1.5.0 to 1.11.1 fail every address lookup** since the API stopped
-  sending `cap_reached` (2026-12-27): their sdk-go refuses an answer without it.
-  The README and CHANGELOG.md say to update. 1.11.2 and later read the answer
-  either way.
+- **Versions 1.5.0 to 1.11.1 fail every address lookup but a Max key's**: their
+  sdk-go's spec requires `company` and `abuse` (and before v2.19.0 `asn.type` and
+  the service flags), which every other answer has left out since late November,
+  so it refuses the answer. `cap_reached` was never required. An AS, a domain and
+  the databases still answer. The README and CHANGELOG.md say to update.
 - **The AS whois record is a map in the SDK**, so its 39 columns come from the
   record the spec's paid example documents, and
   `TestASNWhoisColumnsAreTheDocumentedKeys` holds them to that answer's keys,
