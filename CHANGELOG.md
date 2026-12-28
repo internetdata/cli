@@ -2,6 +2,24 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+Versions 1.5.0 to 1.11.1 can't read the API's answers for an address any more, and print `server_error (HTTP 200)` for each one. Update to 1.11.2 or later.
+
+## 2.8.0 - 2026-12-28
+
+### Breaking changes
+
+- Say how a proxy address matched, in `resproxy.match` and `mobproxy.match`: `address` for the address itself, `block` for another one in the same home's or phone's IPv6 block. Each comes before its object's `provider`, and every CSV column from `resproxy.provider` on moves ([`8b16d23`](https://github.com/internetdata/cli/commit/8b16d23ed04a09ede42e6fc75e19fde581078f6c))
+
+### Fixes
+
+- Send your API key and a sign-in's token to no other host when the API redirects ([`8b16d23`](https://github.com/internetdata/cli/commit/8b16d23ed04a09ede42e6fc75e19fde581078f6c))
+- Answer a large list looked up with a long --user-agent, which the API refused as too big a request ([`8b16d23`](https://github.com/internetdata/cli/commit/8b16d23ed04a09ede42e6fc75e19fde581078f6c))
+- Refuse a --base-url with an @ after its host, which a password with an unescaped / leaves ([`8b16d23`](https://github.com/internetdata/cli/commit/8b16d23ed04a09ede42e6fc75e19fde581078f6c))
+- Print a `db url` link only when it is a whole URL ([`8b16d23`](https://github.com/internetdata/cli/commit/8b16d23ed04a09ede42e6fc75e19fde581078f6c))
+- Ask the API again for an answer an older version cached, since it has no `match` ([`111b265`](https://github.com/internetdata/cli/commit/111b265b98695247be0bf51bb80b24c35ba64f4c))
+- Name the new field when --field asks for an old one, as `reverse_ip` for `hosted_domains` ([`b120d2d`](https://github.com/internetdata/cli/commit/b120d2d37ac77fbd907f9131df0a02fccb4fb87e))
+- Leave the fields the API stopped sending out of --show-absent, and no longer say your plan leaves them out ([`3e93065`](https://github.com/internetdata/cli/commit/3e930657d3dbdcea6a13ead770a6f726621c9096))
+
 ## 2.7.1 - 2026-12-27
 
 ### Fixes
