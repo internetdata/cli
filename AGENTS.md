@@ -169,25 +169,25 @@ describes and downloads the databases.
   default place, API keys included, and a logout would leave the copy.
   `completion` knows the snap by `SNAP_NAME`: its home is no shell's.
 
-## Channel state (2026-12-27, v2.7.1)
+## Channel state (2026-12-28, v2.8.0)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `2.7.1` and `latest`) and apt were each verified serving
-2.7.1, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
+anonymous pull, `2.8.0` and `latest`) and apt were each verified serving
+2.8.0, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
 module path moved to `/v2` with the major, as Go requires. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 2.7.1 that way. Its index lists all 52
-versions, 1.0.0 to 2.7.1. The tap's formula names 2.7.1 with the release's own
+`signed-by`; a fresh bookworm installed 2.8.0 that way. Its index lists all 53
+versions, 1.0.0 to 2.8.0. The tap's formula names 2.8.0 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
 stages only `Formula/`. Chocolatey approved every version through 2.5.0, with
 no human since 1.3.0, as a trusted package. 2.6.0 was held: six antivirus engines
 flagged its 32-bit zip, and from six on a moderator decides, who asked for a
 sentence in the description on why. The nuspec has it since, and a moderator
-exempted 2.6.0 and 2.7.0, which publishes them as an approval does. 2.7.1 is in
-moderation. The Snap Store has 2.7.1 on `stable` for amd64 and
+exempted 2.6.0 to 2.7.1, which publishes them as an approval does. 2.8.0 is in
+moderation. The Snap Store has 2.8.0 on `stable` for amd64 and
 arm64, hidden until Ubuntu has reviewed the name, so the README doesn't name it
 yet. winget took
 its first version, 1.4.7 as `InternetData.CLI`, on 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
@@ -195,8 +195,8 @@ its first version, 1.4.7 as `InternetData.CLI`, on 2026-11-03 (microsoft/winget-
 locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
 1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota,
-2.4.1's #515119 for the Tor node). Every version through 2.7.0 (#517891)
-merged but 1.8.3, closed as superseded; 2.7.1's #518697 is open. A
+2.4.1's #515119 for the Tor node). Every version through 2.7.1 (#518697)
+merged but 1.8.3, closed as superseded; 2.8.0's #519631 is open. A
 `URL-Validation-Error` from a GitHub 503 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
