@@ -4,6 +4,16 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer. Update to 1.11.2 or later.
 
+## 2.8.1 - 2026-12-30
+
+### Fixes
+
+- Hide any user and password in an API base URL printed by whoami, session list, session show, or the unknown-session warning ([`80892f9`](https://github.com/internetdata/cli/commit/80892f9c726a8b5c50fa08b224753a397f074717))
+- On Windows, do not stall two seconds on every lookup when config.json is read-only ([`80892f9`](https://github.com/internetdata/cli/commit/80892f9c726a8b5c50fa08b224753a397f074717))
+- On Windows, keep a finished database download on a shared folder that does not support flushing ([`798803e`](https://github.com/internetdata/cli/commit/798803e69c2a96e3bf2eaf0be92793284cad5720))
+- Move a finished download to a free .unchecked.<n> name when .unchecked is blocked, and warn if it must stay at .part where the next download overwrites it ([`798803e`](https://github.com/internetdata/cli/commit/798803e69c2a96e3bf2eaf0be92793284cad5720))
+- Refuse an existing .part file that is a hard link, non-regular file, or owned by another account, and follow no link planted after the check on Windows ([`ce3269d`](https://github.com/internetdata/cli/commit/ce3269dd4e986dbdeef21531c9a3a75981120cca))
+
 ## 2.8.0 - 2026-12-28
 
 ### Breaking changes
