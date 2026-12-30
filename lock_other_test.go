@@ -30,14 +30,27 @@ func TestSyncUnsupported(t *testing.T) {
 }
 
 // Even when tests run unprivileged and cannot chown a file, ownPartAs must
-// refuse a file whose owner does not match the caller.
+// refuse a file whose owner does not match the caller, and openShared must tell
+// a freshly created file from one that was already there.
 func TestOwnPartAsRefusesAnotherOwner(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.part")
-	file, err := openShared(path)
+	file, created, err := openShared(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer file.Close()
+	if !created {
+		t.Error("openShared on a new path reported created=false, want true")
+	}
+
+	existing, created2, err := openShared(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer existing.Close()
+	if created2 {
+		t.Error("openShared on an existing path reported created=true, want false")
+	}
 
 	if err := ownPartAs(file, path, os.Geteuid()); err != nil {
 		t.Fatalf("ownPartAs(self) = %v, want nil", err)
@@ -55,6 +68,9 @@ func TestOwnPartRefusesNonRegular(t *testing.T) {
 	}
 	defer file.Close()
 
+	if err := checkPartFile(file, os.DevNull); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("checkPartFile(%s) = %v, want non-regular refusal", os.DevNull, err)
+	}
 	if err := ownPart(file, os.DevNull); err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("ownPart(%s) = %v, want non-regular refusal", os.DevNull, err)
 	}

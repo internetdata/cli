@@ -42,9 +42,15 @@ func TestOpenSharedDoesNotFollowSymlink(t *testing.T) {
 	if err := os.Symlink(theirs, link); err != nil {
 		t.Skip(err)
 	}
-	file, err := openShared(link)
+	file, created, err := openShared(link)
 	if err == nil {
 		defer file.Close()
+		if created {
+			t.Error("openShared on an existing symlink reported created=true, want false")
+		}
+		if err := checkPartFile(file, link); err == nil || !strings.Contains(err.Error(), "is a link") {
+			t.Errorf("checkPartFile(symlink) = %v, want link refusal", err)
+		}
 		if err := ownPart(file, link); err == nil || !strings.Contains(err.Error(), "is a link") {
 			t.Errorf("ownPart(symlink) = %v, want link refusal", err)
 		}
@@ -57,9 +63,15 @@ func TestOpenSharedDoesNotFollowSymlink(t *testing.T) {
 	if err := os.Remove(theirs); err != nil {
 		t.Fatal(err)
 	}
-	file2, err := openShared(link)
+	file2, created2, err := openShared(link)
 	if err == nil {
 		defer file2.Close()
+		if created2 {
+			t.Error("openShared on a dangling symlink reported created=true, want false")
+		}
+		if err := checkPartFile(file2, link); err == nil || !strings.Contains(err.Error(), "is a link") {
+			t.Errorf("checkPartFile(dangling symlink) = %v, want link refusal", err)
+		}
 		if err := ownPart(file2, link); err == nil || !strings.Contains(err.Error(), "is a link") {
 			t.Errorf("ownPart(dangling symlink) = %v, want link refusal", err)
 		}

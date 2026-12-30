@@ -340,6 +340,10 @@ func dbDownload(
 	return nil
 }
 
+// errPartVanished signals that an existing .part disappeared between the
+// exclusive create attempt and opening it, so openPart retries.
+var errPartVanished = errors.New("part vanished")
+
 // openPart opens the file a download to out arrives in, and locks it, so that a
 // second run downloading to the same out is refused rather than writing over
 // this one's bytes between their check and their move. It is beside out, where a
@@ -353,13 +357,18 @@ func openPart(out string) (*os.File, error) {
 		if named, err := os.Lstat(path); err == nil && named.Mode()&os.ModeSymlink != 0 {
 			return nil, fmt.Errorf("%s is a link; remove it, or name another file", path)
 		}
-		file, err := openShared(path)
+		file, created, err := openShared(path)
+		if errors.Is(err, errPartVanished) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
-		if err := ownPart(file, path); err != nil {
-			_ = file.Close()
-			return nil, err
+		if !created {
+			if err := checkPartFile(file, path); err != nil {
+				_ = file.Close()
+				return nil, err
+			}
 		}
 		locked, err := tryLock(file)
 		if err == nil && !locked {
@@ -368,6 +377,12 @@ func openPart(out string) (*os.File, error) {
 		}
 		// An error is a file system that has no locks, as some network ones,
 		// where a download works as it would alone.
+		if !created {
+			if err := ownPart(file, path); err != nil {
+				_ = file.Close()
+				return nil, err
+			}
+		}
 		if stillAt(file, path) {
 			return file, nil
 		}

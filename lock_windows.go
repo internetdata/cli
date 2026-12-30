@@ -25,25 +25,56 @@ func tryLock(file *os.File) (bool, error) {
 
 // openShared opens path to read and write, creating it where there is none,
 // follows no link, and lets it be renamed or removed while it is open, which a
-// file os.OpenFile opens here refuses.
-func openShared(path string) (*os.File, error) {
+// file os.OpenFile opens here refuses. created is true when this call created
+// the file exclusively.
+func openShared(path string) (*os.File, bool, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+		return nil, false, &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	handle, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE,
-		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil,
-		windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	const (
+		access = windows.GENERIC_READ | windows.GENERIC_WRITE
+		share  = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE
+		flags  = windows.FILE_ATTRIBUTE_NORMAL | windows.FILE_FLAG_OPEN_REPARSE_POINT
+	)
+	handle, err := windows.CreateFile(name, access, share, nil, windows.CREATE_NEW, flags, 0)
+	if err == nil {
+		return os.NewFile(uintptr(handle), path), true, nil
+	}
+	if !errors.Is(err, windows.ERROR_FILE_EXISTS) {
+		return nil, false, &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	handle, err = windows.CreateFile(name, access, share, nil, windows.OPEN_EXISTING, flags, 0)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return nil, false, errPartVanished
+	}
 	if err != nil {
-		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+		return nil, false, &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	return os.NewFile(uintptr(handle), path), nil
+	return os.NewFile(uintptr(handle), path), false, nil
 }
 
-// ownPart refuses a link, a file with more than one link, or a file another
-// account owns. Opening with FILE_FLAG_OPEN_REPARSE_POINT lands on the reparse
-// point itself rather than following it, so checking the handle closes the race
-// between Lstat and CreateFile.
+// checkPartFile refuses a link or directory before any lock is attempted.
+// Opening with FILE_FLAG_OPEN_REPARSE_POINT lands on the reparse point itself
+// rather than following it, so checking the handle closes the race between
+// Lstat and CreateFile.
+func checkPartFile(file *os.File, path string) error {
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &info); err != nil {
+		return err
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return fmt.Errorf("%s is a link; remove it, or name another file", path)
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0 {
+		return fmt.Errorf("%s is not a regular file; remove it, or name another file", path)
+	}
+	return nil
+}
+
+// ownPart refuses an existing .part file that is a link, has more than one
+// link, or belongs to another account. Run after tryLock so an active download
+// reports "still running" rather than telling the caller to remove it.
 func ownPart(file *os.File, path string) error {
 	handle := windows.Handle(file.Fd())
 	var info windows.ByHandleFileInformation
@@ -63,6 +94,11 @@ func ownPart(file *os.File, path string) error {
 }
 
 func ownedByCurrentUser(handle windows.Handle, path string) error {
+	var fsFlags uint32
+	if err := windows.GetVolumeInformationByHandle(handle, nil, 0, nil, nil, &fsFlags, nil, 0); err == nil &&
+		fsFlags&windows.FILE_PERSISTENT_ACLS == 0 {
+		return nil
+	}
 	sd, err := windows.GetSecurityInfo(handle, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
 	if err != nil {
 		if errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
@@ -77,6 +113,11 @@ func ownedByCurrentUser(handle windows.Handle, path string) error {
 	if err != nil || owner == nil {
 		runtime.KeepAlive(sd)
 		return err
+	}
+	// File systems without security descriptors can synthesize Everyone (S-1-1-0).
+	if owner.IsWellKnown(windows.WinWorldSid) {
+		runtime.KeepAlive(sd)
+		return nil
 	}
 	tok := windows.GetCurrentProcessToken()
 	user, err := tok.GetTokenUser()

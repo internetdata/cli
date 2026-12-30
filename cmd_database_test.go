@@ -426,6 +426,37 @@ func TestDownloadRefusesAnotherOwnersPart(t *testing.T) {
 	}
 }
 
+// While another account holds the lock on .part in a shared folder, report that
+// a download is still running instead of telling the caller to remove it.
+func TestLockedPartOfAnotherOwnerReportsStillRunning(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() != 0 {
+		t.Skip("needs root on Unix to lock a file owned by another account")
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "x.csv.gz")
+	part := out + ".part"
+	if err := os.WriteFile(part, []byte("in progress"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(part, 65534, 65534); err != nil {
+		t.Fatal(err)
+	}
+	holder, err := os.OpenFile(part, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	if locked, err := tryLock(holder); err != nil || !locked {
+		t.Fatalf("tryLock(holder) = %v, %v", locked, err)
+	}
+
+	f := &fakeFiles{file: []byte("build a"), sums: []string{sum256([]byte("build a"))}}
+	err = dbDownload(context.Background(), f, "x_v1", "csvgz", out, false, false)
+	if err == nil || !strings.Contains(err.Error(), "another download to "+out) {
+		t.Fatalf("ended with %v, want still-running refusal", err)
+	}
+}
+
 // A download can take an hour, and a lookup in another terminal has to get the answer cache meanwhile.
 func TestADatabaseCommandLeavesTheCacheFree(t *testing.T) {
 	isolateConfig(t)
