@@ -80,3 +80,56 @@ func TestOpenSharedDoesNotFollowSymlink(t *testing.T) {
 		t.Errorf("openShared on a dangling symlink created its target: %v", err)
 	}
 }
+
+// The folder's permissions are inherited by any file made with none of its own, so a key in a shared
+// folder would be everyone's.
+func TestCreatePrivateIsThisAccountsAlone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "web.key")
+	file, err := createPrivate(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Written out and back, since the text names some accounts by an alias.
+	want, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + user.User.Sid.String() + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sd.String() != want.String() {
+		t.Errorf("the file's access list is %s, want this account alone and nothing inherited, %s", sd, want)
+	}
+	if again, err := createPrivate(path); err == nil {
+		_ = again.Close()
+		t.Error("createPrivate opened a file that was already there")
+	}
+}
+
+func TestOwnerOfNewIsWhoOwnsAFileMadeHere(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.part")
+	file, _, err := openShared(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	sd, err := windows.GetSecurityInfo(windows.Handle(file.Fd()), windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _, err := sd.Owner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ownerOfNew(filepath.Dir(path)); err != nil || !got.Equals(want) {
+		t.Errorf("ownerOfNew = %v, %v; want %v", got, err, want)
+	}
+}
