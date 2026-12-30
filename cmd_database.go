@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"syscall"
 	"text/tabwriter"
 	"time"
 
@@ -322,8 +321,8 @@ func dbDownload(
 	}
 	// Still locked: once it is not, another run could write into it before it is moved.
 	if err := rename(file.Name(), out); err != nil {
-		return fmt.Errorf("the download is complete, but could not be moved into place: %w\nit is at %s",
-			err, keep(file, out))
+		return fmt.Errorf("the download is complete, but could not be moved into place: %w\n%s",
+			err, keptNotice(file, out))
 	}
 	fmt.Fprintf(os.Stderr, "%s written\n", humanBytes(n))
 
@@ -356,6 +355,10 @@ func openPart(out string) (*os.File, error) {
 		}
 		file, err := openShared(path)
 		if err != nil {
+			return nil, err
+		}
+		if err := ownPart(file, path); err != nil {
+			_ = file.Close()
 			return nil, err
 		}
 		locked, err := tryLock(file)
@@ -399,7 +402,7 @@ func fetchInto(
 		// A disk that filled up can say so only here. A file system that cannot
 		// be asked, as some shared folders, says nothing of the file.
 		err = file.Sync()
-		if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, syscall.EINVAL) {
+		if syncUnsupported(err) {
 			err = nil
 		}
 	}
@@ -438,20 +441,48 @@ func check(
 	return nil
 }
 
+// keptNotice moves a whole download that could not go into place off the .part
+// name and says where it is.
+func keptNotice(file *os.File, out string) string {
+	path, safe := keep(file, out)
+	if !safe {
+		return fmt.Sprintf("it is still at %s (the next download to %s will overwrite it)", path, out)
+	}
+	return fmt.Sprintf("it is at %s", path)
+}
+
 // keptUnchecked keeps a download that is not known to be bad, and says so.
 func keptUnchecked(file *os.File, out string) string {
-	return fmt.Sprintf("it is kept unchecked at %s, and nothing was written to %s", keep(file, out), out)
+	path, safe := keep(file, out)
+	if !safe {
+		return fmt.Sprintf(
+			"it is still unchecked at %s (the next download to %s will overwrite it), and nothing was written to %s",
+			path, out, out)
+	}
+	return fmt.Sprintf("it is kept unchecked at %s, and nothing was written to %s", path, out)
 }
 
 // keep moves a whole download that could not go into place, which can be a
 // multi-gigabyte file, to a name no later run writes to before it has another
-// to put there, and returns where it is.
-func keep(file *os.File, out string) string {
+// to put there. It returns where the file is and whether that name is safe from
+// the next run's truncate.
+func keep(file *os.File, out string) (string, bool) {
 	kept := out + ".unchecked"
-	if err := rename(file.Name(), kept); err != nil {
-		return file.Name()
+	if err := rename(file.Name(), kept); err == nil {
+		return kept, true
 	}
-	return kept
+	for i := 1; i <= 100; i++ {
+		cand := fmt.Sprintf("%s.unchecked.%d", out, i)
+		if _, err := os.Lstat(cand); !os.IsNotExist(err) {
+			continue
+		}
+		// One try: a directory that refuses renames would otherwise stall two seconds per name on Windows.
+		if err := os.Rename(file.Name(), cand); err == nil {
+			return cand, true
+		}
+		break
+	}
+	return file.Name(), false
 }
 
 // extensionFor names the file a format produces.

@@ -2,8 +2,11 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"runtime"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -20,9 +23,9 @@ func tryLock(file *os.File) (bool, error) {
 	return err == nil, err
 }
 
-// openShared opens path to read and write, creating it where there is none, and
-// lets it be renamed or removed while it is open, which a file os.OpenFile
-// opens here refuses.
+// openShared opens path to read and write, creating it where there is none,
+// follows no link, and lets it be renamed or removed while it is open, which a
+// file os.OpenFile opens here refuses.
 func openShared(path string) (*os.File, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
@@ -30,11 +33,99 @@ func openShared(path string) (*os.File, error) {
 	}
 	handle, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil,
-		windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL, 0)
+		windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
 	return os.NewFile(uintptr(handle), path), nil
+}
+
+// ownPart refuses a link, a file with more than one link, or a file another
+// account owns. Opening with FILE_FLAG_OPEN_REPARSE_POINT lands on the reparse
+// point itself rather than following it, so checking the handle closes the race
+// between Lstat and CreateFile.
+func ownPart(file *os.File, path string) error {
+	handle := windows.Handle(file.Fd())
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(handle, &info); err != nil {
+		return err
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return fmt.Errorf("%s is a link; remove it, or name another file", path)
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0 {
+		return fmt.Errorf("%s is not a regular file; remove it, or name another file", path)
+	}
+	if info.NumberOfLinks > 1 {
+		return fmt.Errorf("%s has more than one link; remove it, or name another file", path)
+	}
+	return ownedByCurrentUser(handle, path)
+}
+
+func ownedByCurrentUser(handle windows.Handle, path string) error {
+	sd, err := windows.GetSecurityInfo(handle, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+			return nil
+		}
+		return err
+	}
+	if sd == nil {
+		return nil
+	}
+	owner, _, err := sd.Owner()
+	if err != nil || owner == nil {
+		runtime.KeepAlive(sd)
+		return err
+	}
+	tok := windows.GetCurrentProcessToken()
+	user, err := tok.GetTokenUser()
+	if err != nil {
+		runtime.KeepAlive(sd)
+		return err
+	}
+	if owner.Equals(user.User.Sid) {
+		runtime.KeepAlive(sd)
+		return nil
+	}
+	// An elevated administrator's new files are owned by the token's default
+	// owner (BUILTIN\Administrators), not its own user SID.
+	if def, err := tokenDefaultOwner(tok); err == nil && def != nil && owner.Equals(def) {
+		runtime.KeepAlive(sd)
+		return nil
+	}
+	runtime.KeepAlive(sd)
+	return fmt.Errorf("%s belongs to another account; remove it, or name another file", path)
+}
+
+func tokenDefaultOwner(tok windows.Token) (*windows.SID, error) {
+	n := uint32(64)
+	for {
+		buf := make([]byte, n)
+		err := windows.GetTokenInformation(tok, windows.TokenOwner, &buf[0], uint32(len(buf)), &n)
+		if err == nil {
+			sid := *(**windows.SID)(unsafe.Pointer(&buf[0]))
+			if sid == nil {
+				return nil, nil
+			}
+			out, err := sid.Copy()
+			runtime.KeepAlive(buf)
+			return out, err
+		}
+		if err != windows.ERROR_INSUFFICIENT_BUFFER || n <= uint32(len(buf)) {
+			return nil, err
+		}
+	}
+}
+
+// syncUnsupported reports whether err is a file system saying it cannot flush.
+// Go's syscall.EINVAL on Windows is a placeholder no system call returns; a
+// driver that does not implement FlushFileBuffers answers one of these instead.
+func syncUnsupported(err error) bool {
+	return errors.Is(err, errors.ErrUnsupported) ||
+		errors.Is(err, windows.ERROR_INVALID_FUNCTION) ||
+		errors.Is(err, windows.ERROR_INVALID_PARAMETER) ||
+		errors.Is(err, windows.ERROR_NOT_SUPPORTED)
 }
 
 // rename is os.Rename, once nothing has either file open.
