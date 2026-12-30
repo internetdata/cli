@@ -4,6 +4,23 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer. Update to 1.11.2 or later.
 
+## 2.9.0 - 2026-12-30
+
+### Features
+
+- Set up, test, activate, pause, trigger and follow database deliveries to S3, S3-compatible storage, GCS, Azure Blob, SFTP, FTPS and webhooks with `delivery` ([`3ec036b`](https://github.com/internetdata/cli/commit/3ec036b52ce5dd8bd1f64454d00c86c15d1a1148))
+- Count and rank your organization's API requests and manage quota alerts with `usage` ([`3ec036b`](https://github.com/internetdata/cli/commit/3ec036b52ce5dd8bd1f64454d00c86c15d1a1148))
+- Create narrower API keys (written to an owner-only `--key-file` when given), and rotate or revoke the key in use with `key` ([`3ec036b`](https://github.com/internetdata/cli/commit/3ec036b52ce5dd8bd1f64454d00c86c15d1a1148))
+- List the plans on sale beside your current plan, with a payment link for each price, with `plans` ([`3ec036b`](https://github.com/internetdata/cli/commit/3ec036b52ce5dd8bd1f64454d00c86c15d1a1148))
+
+### Fixes
+
+- Take up a cut-short database download on network shares and mounts that assign a different owner to new files, such as NFS `root_squash` or vfat ([`5583c67`](https://github.com/internetdata/cli/commit/5583c67d3b56440416489206831bf25d30bc797e))
+- Hide a printed API base URL that carries `%40` outside a user and password ([`5583c67`](https://github.com/internetdata/cli/commit/5583c67d3b56440416489206831bf25d30bc797e))
+- Follow no redirect that would turn a write into a read or misdirect it to another host, and read a `429 TOO_SOON` body's `retry_after` as a wait rather than a spent quota ([`6a28884`](https://github.com/internetdata/cli/commit/6a288843bddd673f4f3e3086d9b9dd09b9598366))
+- Escape control characters in `--json` output of database and account commands, as lookup commands already do ([`3ec036b`](https://github.com/internetdata/cli/commit/3ec036b52ce5dd8bd1f64454d00c86c15d1a1148))
+- Refuse empty `--key`, `--session` and `--base-url` values and unsupported `--json` flags on account commands, and escape control sequences in confirmation prompts and printed setup commands ([`5aa01e5`](https://github.com/internetdata/cli/commit/5aa01e5e44c9195b1c20b1ac5fa8584792d0ef89))
+
 ## 2.8.1 - 2026-12-30
 
 ### Fixes
