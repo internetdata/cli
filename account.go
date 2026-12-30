@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/internetdata/cli/v2/lib"
 	internetdata "github.com/internetdata/sdk-go/v3"
 	"github.com/spf13/pflag"
 	"golang.org/x/term"
@@ -28,6 +29,7 @@ func confirm(question string, yes bool) error {
 	if yes {
 		return nil
 	}
+	question = lib.Printable(question)
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return fmt.Errorf("%s\nnothing was changed: there is no terminal to ask on. Add --yes to go ahead", question)
 	}
@@ -43,27 +45,32 @@ func confirm(question string, yes bool) error {
 	return errDeclined
 }
 
-// everyCommand is the flags any of these commands may be given.
+// everyCommand is the flags any of these commands may be given. --json is not
+// here because subcommands that emit plain text alone must refuse it rather
+// than break a caller piping to a JSON parser.
 var everyCommand = []string{"help", "nocolor", "key", "session", "base-url", "nocache", "concurrency",
-	"retries", "yes", "json"}
+	"retries", "yes"}
 
 // checkFlags refuses a flag the subcommand does not take, by what completion
 // offers it, and one whose value is empty, as an unset shell variable leaves it.
-// Ignored, either lets a change through without the limit that was typed.
+// Ignored, either lets a change through without the limit that was typed, or
+// lets an empty --key or --session fall back to another credential.
 func checkFlags(group, sub string) error {
 	offered := completions.Sub[group].Sub[sub]
 	var err error
 	pflag.Visit(func(f *pflag.Flag) {
-		if err != nil || slices.Contains(everyCommand, f.Name) {
+		if err != nil {
 			return
 		}
-		if offered == nil || !offers(offered.Flags, "--"+f.Name) {
+		if !slices.Contains(everyCommand, f.Name) && (offered == nil || !offers(offered.Flags, "--"+f.Name)) {
 			err = fmt.Errorf("`%s %s %s` takes no --%s", progBase, group, sub, f.Name)
 			return
 		}
 		// An alert's name is removed by an empty one.
-		if value := f.Value.String(); (value == "" || value == "[]") && sub != "update-alert" {
-			err = fmt.Errorf("--%s is empty", f.Name)
+		if f.Value.Type() != "bool" {
+			if value := f.Value.String(); (value == "" || value == "[]") && !(sub == "update-alert" && f.Name == "name") {
+				err = fmt.Errorf("--%s is empty", f.Name)
+			}
 		}
 	})
 	return err

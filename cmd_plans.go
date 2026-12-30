@@ -55,6 +55,15 @@ func cmdPlans() error {
 	if len(args) > 0 {
 		return fmt.Errorf("`%s plans` takes no argument, and got %q", progBase, args[0])
 	}
+	var flagErr error
+	pflag.Visit(func(f *pflag.Flag) {
+		if flagErr == nil && f.Value.Type() != "bool" && f.Value.String() == "" {
+			flagErr = fmt.Errorf("--%s is empty", f.Name)
+		}
+	})
+	if flagErr != nil {
+		return flagErr
+	}
 
 	fNoCache = true
 	client, err := NewClient()
