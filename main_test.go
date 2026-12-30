@@ -64,6 +64,11 @@ func TestDetectCommand(t *testing.T) {
 
 		// Aliases.
 		{[]string{"internetdata", "entitlement"}, "entitlement"},
+		{[]string{"internetdata", "plans"}, "plans"},
+		{[]string{"internetdata", "plan"}, "plan"},
+		{[]string{"internetdata", "delivery", "list"}, "delivery"},
+		{[]string{"internetdata", "usage", "alerts"}, "usage"},
+		{[]string{"internetdata", "key", "rotate"}, "key"},
 		{[]string{"internetdata", "vsn"}, "vsn"},
 		{[]string{"internetdata", "v"}, "v"},
 	}
@@ -95,6 +100,9 @@ func TestBareGroupPrintsHelp(t *testing.T) {
 		{"sessions", cmdSession},
 		{"database", cmdDatabase},
 		{"db", cmdDatabase},
+		{"delivery", cmdDelivery},
+		{"usage", cmdUsage},
+		{"key", cmdKey},
 		{"cache", cmdCache},
 		{"config", cmdConfig},
 		{"completion", cmdCompletion},

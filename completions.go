@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/internetdata/cli/v2/lib"
@@ -67,6 +68,11 @@ var completions = &complete.Command{
 		"myip":     {Flags: outputFlags()},
 		"database": databaseCompletions,
 		"db":       databaseCompletions,
+		"delivery": deliveryCompletions(),
+		"usage":    usageCompletions(),
+		"key":      keyCompletions(),
+		"plans":    plansCompletions,
+		"plan":     plansCompletions,
 		"login":    loginCompletions,
 		"init":     loginCompletions,
 		"logout": {Flags: map[string]complete.Predictor{
@@ -122,6 +128,81 @@ var databaseCompletions = &complete.Command{
 		}},
 	},
 }
+
+type flagSet = map[string]complete.Predictor
+
+// The flags the account commands share: --yes goes to whichever asks before a
+// change, and --retries to whichever reads first.
+var (
+	jsonFlags  = flagSet{"--json": predict.Nothing, "-j": predict.Nothing}
+	yesFlags   = flagSet{"--yes": predict.Nothing}
+	retryFlags = flagSet{"--retries": predict.Something}
+)
+
+// takes is a subcommand offering every flag of the sets given.
+func takes(sets ...flagSet) *complete.Command {
+	all := flagSet{}
+	for _, set := range sets {
+		maps.Copy(all, set)
+	}
+	return &complete.Command{Flags: all}
+}
+
+func deliveryCompletions() *complete.Command {
+	fields := flagSet{
+		"--database": predict.Something, "--name": predict.Something,
+		"--mode": predict.Set([]string{"mirror", "archive"}), "--retention-days": predict.Something,
+		"--secret-file": predict.Files("*"),
+	}
+	reads := flagSet{}
+	maps.Copy(reads, jsonFlags)
+	maps.Copy(reads, retryFlags)
+	rows := flagSet{"--limit": predict.Something}
+	add := takes(jsonFlags, yesFlags, fields)
+	add.Args = predict.Set(kindIDs())
+	changes := takes(reads, yesFlags)
+	return &complete.Command{Sub: map[string]*complete.Command{
+		"list": takes(reads), "get": takes(reads), "setup": takes(retryFlags), "test": takes(jsonFlags),
+		"add":      add,
+		"update":   takes(reads, yesFlags, fields, flagSet{"--new-host-key": predict.Nothing}),
+		"activate": changes, "pause": changes, "resume": changes,
+		"send":    takes(reads, yesFlags, flagSet{"--full": predict.Nothing}),
+		"history": takes(reads, rows, flagSet{"--page": predict.Something}),
+		"events":  takes(reads, rows),
+		"resend":  takes(retryFlags, yesFlags), "delete": takes(retryFlags, yesFlags),
+		"secret": takes(reads, yesFlags, flagSet{"--rotate": predict.Nothing}),
+	}}
+}
+
+func usageCompletions() *complete.Command {
+	period := flagSet{"--since": predict.Something, "--until": predict.Something}
+	named := flagSet{"--name": predict.Something}
+	top := takes(jsonFlags, retryFlags, period)
+	top.Args = predict.Set(usageRankings)
+	return &complete.Command{Sub: map[string]*complete.Command{
+		"history":      takes(jsonFlags, retryFlags, period, flagSet{"--by": predict.Set([]string{"status", "key"})}),
+		"top":          top,
+		"alerts":       takes(jsonFlags, retryFlags),
+		"add-alert":    takes(jsonFlags, yesFlags, named),
+		"update-alert": takes(jsonFlags, yesFlags, named),
+		"delete-alert": takes(yesFlags),
+	}}
+}
+
+func keyCompletions() *complete.Command {
+	secret := flagSet{"--key-file": predict.Files("*")}
+	return &complete.Command{Sub: map[string]*complete.Command{
+		"add": takes(jsonFlags, yesFlags, secret, flagSet{
+			"--name": predict.Something, "--scope": predict.Set([]string{"ip.lookup", "db.download"}),
+			"--from": predict.Something, "--expires": predict.Something,
+		}),
+		"rotate": takes(jsonFlags, yesFlags, secret),
+		"revoke": takes(yesFlags),
+	}}
+}
+
+// plansCompletions is shared by `plans` and its `plan` alias.
+var plansCompletions = takes(jsonFlags, retryFlags)
 
 // loginCompletions is shared by `login` and its `init` alias.
 var loginCompletions = &complete.Command{

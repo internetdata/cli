@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/internetdata/cli/v2/lib"
 	internetdata "github.com/internetdata/sdk-go/v3"
 	"github.com/spf13/pflag"
 )
@@ -523,7 +524,10 @@ func sha256Of(file *os.File) (string, error) {
 // emitJSON prints a value indented, which is how this API's own responses are
 // served and how a person reads one in a terminal.
 func emitJSON(v any) error {
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	return enc.Encode(v)
+	body, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Printf("%s\n", lib.PrintableJSON(body))
+	return err
 }

@@ -161,6 +161,18 @@ describes and downloads the databases.
   The lock differs by system (`lock_*.go`), so ci.yml's `systems` job runs the
   tests on Windows too, where `whenFree` waits for another run that has the
   settings open.
+- **`delivery`, `usage`, `key` and `plans` manage an organization's account**
+  (2.9.0). Every mutating command goes through `confirm`: with no terminal and
+  no `--yes` it says what it would do and sends nothing. The API names no
+  permission in a `403 FORBIDDEN`, so each command passes `explainAccount` the
+  one it takes (`plans` needs no extra scope). A config is replaced whole, so
+  `delivery update` reads the present one and sends it back with what was named
+  changed, and never reads `INTERNETDATA_DELIVERY_SECRET`, which a shell that
+  ran `add` still holds, since a credential returns the destination to a draft.
+  `key rotate` opens `--key-file` before the request with `createPrivate`
+  (owner-only ACL on Windows, 0600 on Unix), and prints a secret it can't write
+  there: once the API has answered, the old key is dead. `plans` preserves
+  unknown `blocked_by`, `interval` and `tier` strings as served.
 - **The snap holds the release's own linux archives, never a build of its own**
   (2.7.0): `scripts/update-snap.sh` fills `snap/snapcraft.yaml.tmpl` and packs one
   tree per architecture, since snapcraft's destructive mode builds in place. An

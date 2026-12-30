@@ -360,6 +360,8 @@ resets       2026-10-04T07:00:00Z (in 20d)
 
 With overage turned on in Billing, lookups past the quota are billed as overage, and `overage cap` shows the cap you set, past which a lookup is refused; `overage` says when there is none. Also spelled `entitlement`. Usage counts from the anniversary of your subscription, or of your organization's creation on the free plan, not the calendar month and not the billing period, and it is the same number a lookup is gated on.
 
+`internetdata plans` lists the plans on sale beside the one your organization is on, along with a payment link for each price. Opening a link takes you to the console to review the charge and pay, since the command itself never starts a charge. Any active API key can run it.
+
 ### Databases
 
 The same data, published as files you host yourself. A download needs a key carrying the `db.download` scope; a key without it still looks addresses up. A license covers a database family, and a download names one of its versions, so the IDs below come from `db list`:
@@ -381,7 +383,51 @@ $ internetdata db downloads
 
 Every organization holds a standard license to the Open databases, `bogon_ip_v1` and `tor_ip_v1` among them, which are free under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `db list --json` marks each one `"open": true`.
 
-`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. If the file doesn't match and the checksum can't be asked for again, or none is published any more, it waits beside the old one with `.unchecked` added to its name. A second download to the same file is refused while the first is still running. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
+`metadata` carries the columns, the row count, the build date and the size of each file without downloading anything. A download replaces the file already there only once it is complete and matches the published sha256, so one that breaks off or fails the check leaves you the old file. If the checksum itself can't be fetched, the command warns you and puts the file in place unchecked. If the file doesn't match and the checksum can't be asked for again, or none is published any more, it waits beside the old one with `.unchecked` added to its name (or `.unchecked.1` if something is already in the way). A second download to the same file is refused while the first is still running. `db url` hands back a time-limited link that carries no API key, for a downloader or another machine. `db downloads` lists your organization's recent download attempts, refusals included, and marks the download of an evaluation sample `(sample)` beside its database.
+
+### Database delivery
+
+If you would rather have each new build pushed to your storage or announced to a webhook than fetch it on a schedule, `internetdata delivery` sets the destination up and runs it for you:
+
+```console
+$ internetdata delivery add s3 bucket=acme-data region=us-east-1 prefix=ip \
+    roleArn=arn:aws:iam::123456789012:role/internetdata --database ip_company_v1
+$ internetdata delivery setup <id> trust_policy > trust-policy.json
+$ internetdata delivery test <id>
+$ internetdata delivery activate <id>
+$ internetdata delivery history <id>
+```
+
+A new destination starts as a draft so nothing goes out before you are ready. `add` prints the policies or grants needed on your side (or the SSH key for SFTP), `test` writes and deletes a small check file or sends a test event, and `activate` starts delivery. Credentials for S3-compatible storage, Azure Blob, FTPS or password-based SFTP come from `--secret-file`, `INTERNETDATA_DELIVERY_SECRET` or a prompt, never from a command-line argument.
+
+Every delivery command needs a key with **Manage database delivery**, ticked on the key under **API** > **Keys** in [the console](https://app.internetdata.io/api/keys?utm_source=readme&utm_medium=referral&utm_campaign=cli). See [Database Delivery](https://docs.internetdata.io/integrations/database-delivery?utm_source=readme&utm_medium=referral&utm_campaign=cli) for file layouts and supported targets.
+
+### Usage and alerts
+
+`internetdata usage` reads your organization's request history, ranks the top values across your lookups, and manages email alerts as you approach your quota:
+
+```console
+$ internetdata usage history --since 7d
+$ internetdata usage top country
+$ internetdata usage alerts
+$ internetdata usage add-alert 90 --name "Nearly out"
+```
+
+`history` counts requests per hour up to 14 days and per day for longer windows, and `--by status` or `--by key` splits the series. `top` ranks `status`, `key`, `client_ip`, `user_agent`, `dataset`, `kind`, `country`, `asn` or `company_type`. Reading usage needs **See usage** on the key, changing an alert needs **Manage usage alerts**, and listing alerts takes either.
+
+### Narrower API keys
+
+When a server or a CI job only needs part of what your key can do, `internetdata key` creates a narrower key, rotates the one in use, or revokes it:
+
+```console
+$ internetdata key add --name web --scope ip.lookup --from 203.0.113.0/24 --key-file web.key
+$ internetdata key rotate --key-file rotated.key
+$ internetdata key revoke
+```
+
+A key made this way can hold no more scopes, IP ranges or lifetime than the key that created it. `--key-file` writes the secret to a new file readable only by your account so it does not end up in shell logs or an AI agent's transcript; without it, the secret is printed to standard output. Rotating updates any local session that holds the old key, while the old secret stops working everywhere within seconds. These commands need **Make narrower keys** on the key, and the full flow is documented in [Track usage and create keys](https://docs.internetdata.io/guides/usage-and-keys?utm_source=readme&utm_medium=referral&utm_campaign=cli).
+
+Any `delivery`, `usage` or `key` subcommand that changes your organization asks for confirmation first. When there is no terminal, pass `--yes` to proceed; otherwise the command prints what it would change and exits without sending the request.
 
 ## Auto-Completion
 
