@@ -96,21 +96,52 @@ func TestCreatePrivateIsThisAccountsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	tok := windows.GetCurrentProcessToken()
+	user, err := tok.GetTokenUser()
 	if err != nil {
 		t.Fatal(err)
 	}
+	def, _ := tokenDefaultOwner(tok)
 	// Written out and back, since the text names some accounts by an alias.
-	want, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + user.User.Sid.String() + ")")
+	want, err := windows.SecurityDescriptorFromString(privateAccess(user.User.Sid, def))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sd.String() != want.String() {
 		t.Errorf("the file's access list is %s, want this account alone and nothing inherited, %s", sd, want)
 	}
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := privateAccess(user.User.Sid, admins); strings.Contains(got, ";OW)") {
+		t.Errorf("elevated privateAccess granted OW: %s", got)
+	}
+	if got := privateAccess(user.User.Sid, user.User.Sid); !strings.Contains(got, ";OW)") {
+		t.Errorf("user-owned privateAccess omitted OW: %s", got)
+	}
 	if again, err := createPrivate(path); err == nil {
 		_ = again.Close()
 		t.Error("createPrivate opened a file that was already there")
+	}
+	if _, err := os.ReadFile(path); err != nil {
+		t.Errorf("the account that made the file can't read it: %v", err)
+	}
+}
+
+// A link planted under the name, to a file that isn't there yet, would have the secret written there.
+func TestCreatePrivateFollowsNoLink(t *testing.T) {
+	dir := t.TempDir()
+	target, link := filepath.Join(dir, "theirs"), filepath.Join(dir, "web.key")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	if file, err := createPrivate(link); err == nil {
+		_ = file.Close()
+		t.Error("createPrivate opened a link")
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Errorf("createPrivate made the link's target: %v", err)
 	}
 }
 

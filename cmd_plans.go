@@ -57,7 +57,7 @@ func cmdPlans() error {
 	}
 	var flagErr error
 	pflag.Visit(func(f *pflag.Flag) {
-		if flagErr == nil && f.Value.Type() != "bool" && f.Value.String() == "" {
+		if flagErr == nil && f.Value.Type() != "bool" && strings.TrimSpace(f.Value.String()) == "" {
 			flagErr = fmt.Errorf("--%s is empty", f.Name)
 		}
 	})

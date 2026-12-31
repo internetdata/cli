@@ -174,6 +174,18 @@ func ownerOfNew(dir string) (*windows.SID, error) {
 	return out, err
 }
 
+// privateAccess is an access list for one account, with nothing inherited.
+// When the token's default owner is that same account, OWNER RIGHTS is also
+// granted so a file on a share signed in to as another account stays readable;
+// for an elevated administrator whose default owner is BUILTIN\Administrators,
+// OW is omitted so other administrators are not granted access.
+func privateAccess(account, defaultOwner *windows.SID) string {
+	if defaultOwner != nil && !defaultOwner.Equals(account) {
+		return "D:P(A;;FA;;;" + account.String() + ")"
+	}
+	return "D:P(A;;FA;;;OW)(A;;FA;;;" + account.String() + ")"
+}
+
 // createPrivate makes a new file that this account alone can open, and follows
 // no link. Its permissions are given at its creation, since Go's file mode
 // restricts nobody here and the folder's would be inherited.
@@ -182,18 +194,20 @@ func createPrivate(path string) (*os.File, error) {
 	if err != nil {
 		return nil, &os.PathError{Op: "create", Path: path, Err: err}
 	}
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	tok := windows.GetCurrentProcessToken()
+	user, err := tok.GetTokenUser()
 	if err != nil {
 		return nil, err
 	}
-	sd, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + user.User.Sid.String() + ")")
+	def, _ := tokenDefaultOwner(tok)
+	sd, err := windows.SecurityDescriptorFromString(privateAccess(user.User.Sid, def))
 	if err != nil {
 		return nil, err
 	}
 	attributes := windows.SecurityAttributes{SecurityDescriptor: sd}
 	attributes.Length = uint32(unsafe.Sizeof(attributes))
 	handle, err := windows.CreateFile(name, windows.GENERIC_WRITE, 0, &attributes, windows.CREATE_NEW,
-		windows.FILE_ATTRIBUTE_NORMAL, 0)
+		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
 		return nil, &os.PathError{Op: "create", Path: path, Err: err}
 	}

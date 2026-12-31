@@ -143,19 +143,23 @@ func TestAccountErrorsNameThePermission(t *testing.T) {
 func TestAccountRefusesAFlagItWouldIgnore(t *testing.T) {
 	add := []string{"key", "add", "--name", "web", "--scope", "ip.lookup", "--yes"}
 	for want, args := range map[string][]string{
-		"takes no --expires":    {"key", "rotate", "--expires", "90d", "--yes"},
-		"takes no --database":   {"delivery", "send", destinationID, "--database", "vpn_ip_v1", "--yes"},
-		"takes no --since":      {"usage", "alerts", "--since", "7d"},
-		"takes no --json (del)": {"delivery", "delete", destinationID, "--yes", "--json"},
-		"takes no --json (rev)": {"key", "revoke", "--yes", "--json"},
-		"takes no --json (al)":  {"usage", "delete-alert", alertID, "--yes", "--json"},
-		"--from is empty":       append(add[:len(add):len(add)], "--from", ""),
-		"--expires is empty":    append(add[:len(add):len(add)], "--expires="),
-		"--key-file is empty":   append(add[:len(add):len(add)], "--key-file", ""),
-		"--key is empty":        {"key", "revoke", "--key", "", "--yes"},
-		"--session is empty":    {"key", "rotate", "--session=", "--yes"},
-		"--base-url is empty":   {"delivery", "delete", destinationID, "--base-url", "", "--yes"},
-		"plans --key is empty":  {"plans", "--key", ""},
+		"takes no --expires":       {"key", "rotate", "--expires", "90d", "--yes"},
+		"takes no --database":      {"delivery", "send", destinationID, "--database", "vpn_ip_v1", "--yes"},
+		"takes no --since":         {"usage", "alerts", "--since", "7d"},
+		"takes no --json (del)":    {"delivery", "delete", destinationID, "--yes", "--json"},
+		"takes no --json (rsd)":    {"delivery", "resend", destinationID, "msg_1", "--yes", "--json"},
+		"takes no --json (stp)":    {"delivery", "setup", destinationID, "--json"},
+		"takes no --json (rev)":    {"key", "revoke", "--yes", "--json"},
+		"takes no --json (al)":     {"usage", "delete-alert", alertID, "--yes", "--json"},
+		"--from is empty":          append(add[:len(add):len(add)], "--from", ""),
+		"--expires is empty":       append(add[:len(add):len(add)], "--expires="),
+		"--key-file is empty":      append(add[:len(add):len(add)], "--key-file", ""),
+		"--key is empty":           {"key", "revoke", "--key", "", "--yes"},
+		"--key is empty (space)":   {"key", "revoke", "--key", "   ", "--yes"},
+		"--session is empty":       {"key", "rotate", "--session=", "--yes"},
+		"--base-url is empty":      {"delivery", "delete", destinationID, "--base-url", "", "--yes"},
+		"plans --key is empty":     {"plans", "--key", ""},
+		"plans --key is empty (s)": {"plans", "--key", "   "},
 	} {
 		wantText := strings.TrimPrefix(strings.Split(want, " (")[0], "plans ")
 		_, stderr, changes := runAccount(t, answerWith(http.StatusOK, madeKey), nil, args...)
@@ -213,8 +217,14 @@ func TestRotateOutlivesUnreadableSettings(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "key", "rotate", "--yes")
 	cmd.Env = append(os.Environ(), "INTERNETDATA_TEST_RUN_MAIN=1", "INTERNETDATA_API_KEY=k-test",
 		"INTERNETDATA_BASE_URL="+api.URL)
-	if out, err := cmd.Output(); err != nil || string(out) != "k-new-secret\n" {
-		t.Errorf("printed %q, err %v; want the new secret and exit 0", out, err)
+	var out, errs strings.Builder
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	if err := cmd.Run(); err != nil || out.String() != "k-new-secret\n" {
+		t.Errorf("printed %q, stderr %q, err %v; want the new secret and exit 0", out.String(), errs.String(), err)
+	}
+	if !strings.Contains(errs.String(), "settings here could not be changed") ||
+		strings.Contains(errs.String(), "the new secret is stored in session") {
+		t.Errorf("unexpected stderr on unreadable settings: %q", errs.String())
 	}
 }
 
