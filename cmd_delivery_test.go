@@ -231,14 +231,29 @@ func TestDeliveryNamesTheRoleItsArnNames(t *testing.T) {
 	}
 }
 
-// Azure Blob drafts print sas_permissions, a passing test follows the destination's
-// actual next step, and control sequences in stored destination text are escaped.
+// Azure Blob drafts print sas_permissions, failing active destinations still
+// show setup, a passing test follows the destination's actual next step, a
+// failed test points to `delivery setup`, and control sequences in stored text
+// are escaped.
 func TestDeliverySetupTestNextAndEscaping(t *testing.T) {
 	azure := destination(map[string]any{"prefix": "ip"})
 	azure["destination"].(map[string]any)["kind"] = "azure_blob"
 	azure["setup"] = map[string]any{"sas_permissions": "racwdl"}
 	if stdout, _, _ := runDelivery(t, answerWith(http.StatusOK, azure), nil, "get", destinationID); !strings.Contains(stdout, "racwdl") {
 		t.Errorf("azure_blob get did not print sas_permissions: %q", stdout)
+	}
+
+	failing := destination(map[string]any{"bucket": "acme"})
+	failing["destination"].(map[string]any)["state"] = "active"
+	failing["destination"].(map[string]any)["failing_since"] = "2026-12-30T08:00:00Z"
+	if stdout, _, _ := runDelivery(t, answerWith(http.StatusOK, failing), nil, "get", destinationID); !strings.Contains(stdout, "gcloud storage") {
+		t.Errorf("failing active destination get did not print setup: %q", stdout)
+	}
+
+	failed := answerWith(http.StatusOK, map[string]any{"rc": "SUCCESS", "ok": false, "steps": []any{
+		map[string]any{"step": "write", "ok": false, "code": "ACCESS_DENIED", "detail": "403"}}})
+	if stdout, _, _ := runDelivery(t, failed, nil, "test", destinationID); !strings.Contains(stdout, "delivery setup "+destinationID) {
+		t.Errorf("failed test did not point to delivery setup: %q", stdout)
 	}
 
 	for name, c := range map[string]struct {
@@ -279,5 +294,68 @@ func TestDeliverySetupTestNextAndEscaping(t *testing.T) {
 	_, stderr, _ := runDelivery(t, answerWith(http.StatusOK, tricky), nil, "delete", destinationID)
 	if strings.Contains(stderr, "\x1b[31m") || !strings.Contains(stderr, `\x1b[31m`) {
 		t.Errorf("delete prompt leaked raw escape: %q", stderr)
+	}
+}
+
+// A webhook's add, get, setup and help all name the Standard Webhooks spec and
+// the docs page so a caller knows how to verify events without hunting for it.
+func TestDeliveryWebhookSigningGuidanceAndSetup(t *testing.T) {
+	const docsURL = "https://docs.internetdata.io/integrations/webhooks"
+	hook := func(state string, withSecret bool) map[string]any {
+		answer := destination(map[string]any{"url": "https://example.com/hook"})
+		d := answer["destination"].(map[string]any)
+		d["kind"] = "webhook"
+		d["target"] = "https://example.com/hook"
+		d["state"] = state
+		answer["setup"] = map[string]any{}
+		if withSecret {
+			answer["signing_secret"] = "whsec_test"
+		}
+		return answer
+	}
+	for name, c := range map[string]struct {
+		answer map[string]any
+		args   []string
+		want   []string
+	}{
+		"add": {hook("draft", true), []string{"add", "webhook", "url=https://example.com/hook", "--yes"},
+			[]string{"Standard Webhooks", docsURL, "delivery secret " + destinationID, "prints it again"}},
+		"get": {hook("draft", false), []string{"get", destinationID},
+			[]string{"Standard Webhooks", docsURL, "delivery secret " + destinationID}},
+		"setup": {hook("active", false), []string{"setup", destinationID},
+			[]string{"Standard Webhooks", docsURL, "delivery secret " + destinationID}},
+	} {
+		stdout, stderr, _ := runDelivery(t, answerWith(http.StatusOK, c.answer), nil, c.args...)
+		for _, want := range c.want {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("%s: stdout=%q stderr=%q, want %q", name, stdout, stderr, want)
+			}
+		}
+	}
+
+	// `delivery setup <id>` prints readable setup instructions for non-webhook
+	// destinations too, and says when a destination has nothing to set up.
+	s3 := destination(map[string]any{"bucket": "acme", "roleArn": "arn:aws:iam::123456789012:role/d"})
+	s3["destination"].(map[string]any)["kind"] = "s3"
+	s3["destination"].(map[string]any)["state"] = "active"
+	s3["setup"] = map[string]any{"trust_policy": map[string]any{}, "permissions_policy": map[string]any{}}
+	if stdout, _, _ := runDelivery(t, answerWith(http.StatusOK, s3), nil, "setup", destinationID); !strings.HasPrefix(stdout, "On your side:") || !strings.Contains(stdout, "aws iam create-role") {
+		t.Errorf("s3 setup printed %q, want readable setup instructions without a leading blank line", stdout)
+	}
+
+	ftps := destination(map[string]any{"host": "ftp.example.com", "username": "u"})
+	ftps["destination"].(map[string]any)["kind"] = "ftps"
+	ftps["setup"] = map[string]any{}
+	if stdout, _, _ := runDelivery(t, answerWith(http.StatusOK, ftps), nil, "setup", destinationID); !strings.Contains(stdout, "nothing to set up") {
+		t.Errorf("ftps setup printed %q, want nothing to set up", stdout)
+	}
+
+	if _, stderr, _ := runDelivery(t, answerWith(http.StatusOK, hook("draft", false)), nil, "setup", destinationID, "nope"); !strings.Contains(stderr, `has no "nope" to set up`) || strings.Contains(stderr, "it has:") {
+		t.Errorf("webhook setup unknown item said %q", stderr)
+	}
+
+	stdout, _, _ := runDelivery(t, answerWith(http.StatusOK, map[string]any{}), nil, "--help")
+	if !strings.Contains(stdout, "Standard Webhooks") || !strings.Contains(stdout, docsURL) {
+		t.Errorf("delivery --help omitted webhook signing docs: %q", stdout)
 	}
 }
