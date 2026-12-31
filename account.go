@@ -68,7 +68,7 @@ func checkFlags(group, sub string) error {
 		}
 		// An alert's name is removed by an empty one.
 		if f.Value.Type() != "bool" {
-			if value := strings.TrimSpace(f.Value.String()); (value == "" || value == "[]") && !(sub == "update-alert" && f.Name == "name") {
+			if value := strings.TrimSpace(f.Value.String()); (value == "" || value == "[]") && (f.Name != "name" || sub != "update-alert") {
 				err = fmt.Errorf("--%s is empty", f.Name)
 			}
 		}
