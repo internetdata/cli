@@ -4,6 +4,15 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer. Update to 1.11.2 or later.
 
+## 2.9.1 - 2026-12-31
+
+### Fixes
+
+- Name the Standard Webhooks spec and docs page for webhook deliveries in `delivery add`, `delivery get`, `delivery setup` and `delivery --help`, and print readable setup instructions from `delivery setup <id>` ([`0aed45f`](https://github.com/internetdata/cli/commit/0aed45ff9ddf6c0354634162058f1eb798161401))
+- Support `--json` on `delivery setup`, and fail closed on Windows `--key-file` ACLs when the token's default owner cannot be read or a share assigns a shared or group owner ([`7d1c83c`](https://github.com/internetdata/cli/commit/7d1c83cf6f27c4d5b43fc039a106b696087f4fa2))
+- Report pending delivery setup as not ready yet with its next step, and name `auth=password` and `INTERNETDATA_DELIVERY_SECRET` in SFTP confirmation prompts when taking the secret from the environment ([`bf49955`](https://github.com/internetdata/cli/commit/bf499556d0f38f16db4e9983b2e1c08a6932c884))
+- Refuse whitespace-only flag values on account commands and `plans`, follow no symlink on Windows `--key-file` and keep elevated key files private to the account that made them, and stop claiming a rotated secret was stored in a session when saving settings fails ([`98ab535`](https://github.com/internetdata/cli/commit/98ab535dc470a0cb1a7c8a60f805a791b3c7af88))
+
 ## 2.9.0 - 2026-12-30
 
 ### Features
