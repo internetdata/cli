@@ -173,8 +173,11 @@ describes and downloads the databases.
   Webhooks signing guidance for webhooks), and `--json` prints the raw setup
   object (2.9.1). `key rotate` opens `--key-file` before the request with
   `createPrivate` (owner-only ACL on Windows — omitting `OWNER RIGHTS` whenever
-  the default owner differs or cannot be read, or a share assigns a shared/group
-  owner — and 0600 on Unix), and prints a secret it can't write there: once the
+  the default owner differs or cannot be read, keeping share mode `0` while
+  verifying the assigned owner on the hosting UNC server and rejecting shared
+  or Guest SIDs, and otherwise recreating with an account-only DACL verified
+  readable before writing — and 0600 on Unix), and prints a secret it can't
+  write there: once the
   API has answered, the old key is dead. `plans` preserves unknown `blocked_by`,
   `interval` and `tier` strings as served.
 - **The snap holds the release's own linux archives, never a build of its own**
@@ -185,26 +188,26 @@ describes and downloads the databases.
   default place, API keys included, and a logout would leave the copy.
   `completion` knows the snap by `SNAP_NAME`: its home is no shell's.
 
-## Channel state (2026-12-31, v2.9.1)
+## Channel state (2027-01-01, v2.9.2)
 
 GitHub release (its notes are the version's CHANGELOG.md section), ghcr (public,
-anonymous pull, `2.9.1` and `latest`) and apt were each verified serving
-2.9.1, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
+anonymous pull, `2.9.2` and `latest`) and apt were each verified serving
+2.9.2, and `go install github.com/internetdata/cli/v2@latest` resolves it: the
 module path moved to `/v2` with the major, as Go requires. The image carries OCI labels for the site,
 docs, source and license, and its index's description annotation is what
 GitHub's package page shows. apt is signed since 2026-11-10: `InRelease`,
 `Release.gpg` and `public.key` (fingerprint
 `590AB7732517F95B056ED35317EA110D248C1B73`), and the README installs it with
-`signed-by`; a fresh bookworm installed 2.9.1 that way. Its index lists all 56
-versions, 1.0.0 to 2.9.1. The tap's formula names 2.9.1 with the release's own
+`signed-by`; a fresh bookworm installed 2.9.2 that way. Its index lists all 57
+versions, 1.0.0 to 2.9.2. The tap's formula names 2.9.2 with the release's own
 checksums. The tap's SECURITY.md and README are kept by hand: the release job
 stages only `Formula/`. Chocolatey approved every version through 2.5.0, with
 no human since 1.3.0, as a trusted package. 2.6.0 was held: six antivirus engines
 flagged its 32-bit zip, and from six on a moderator decides, who asked for a
 sentence in the description on why. The nuspec has it since, and a moderator
-exempted 2.6.0 to 2.7.1, which publishes them as an approval does. 2.8.0, 2.8.1
-and 2.9.0 were approved with no human; 2.9.1 was pushed on 2026-12-31 and is in
-moderation. The Snap Store has 2.9.1 on `stable` for amd64 and
+exempted 2.6.0 to 2.7.1, which publishes them as an approval does. 2.8.0 through
+2.9.1 were approved with no human; 2.9.2 was pushed on 2027-01-01 and is in
+moderation. The Snap Store has 2.9.2 on `stable` for amd64 and
 arm64, hidden until Ubuntu has reviewed the name, so the README doesn't name it
 yet. winget took
 its first version, 1.4.7 as `InternetData.CLI`, on 2026-11-03 (microsoft/winget-pkgs#441588), and every later one is the release's
@@ -213,7 +216,8 @@ locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
 1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota,
 2.4.1's #515119 for the Tor node). Every version through 2.9.0 (#521829)
-merged but 1.8.3, closed as superseded; 2.9.1 (#523014) is open. A
+merged but 1.8.3, closed as superseded; 2.9.1 (#523014, `Validation-Installation-Error`
+on clean manifests) and 2.9.2 (#524325) are open. A
 `URL-Validation-Error` from a GitHub 503 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
