@@ -4,6 +4,13 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer. Update to 1.11.2 or later.
 
+## 2.9.2 - 2027-01-01
+
+### Fixes
+
+- Keep Windows `--key-file` working on Change-only shares with a single-user owner, verify remote owners on the UNC server hosting the file, and check read-back before returning a restricted key file ([`c01e8f9`](https://github.com/internetdata/cli/commit/c01e8f977529f9373239990fee44e96d06834687))
+- Keep Windows `--key-file` share mode exclusive while checking ownership, reject Guest owners as shared, and include the lookup cause and a local-path hint when a share prevents restricting permissions ([`33680d3`](https://github.com/internetdata/cli/commit/33680d3b395d44d7a1099ce8ecbc52a898b3b358))
+
 ## 2.9.1 - 2026-12-31
 
 ### Fixes
