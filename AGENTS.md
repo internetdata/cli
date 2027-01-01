@@ -216,8 +216,8 @@ locale `Description` forward, so a change to `winget-new.sh`'s text is rewritten
 on the PR's branch until one carrying it merges (1.5.0's for the lookups,
 1.11.2's #492259 for the free plan's day, 2.1.1's #496850 for its quota,
 2.4.1's #515119 for the Tor node). Every version through 2.9.0 (#521829)
-merged but 1.8.3, closed as superseded; 2.9.1 (#523014, `Validation-Installation-Error`
-on clean manifests) and 2.9.2 (#524325) are open. A
+merged but 1.8.3 and 2.9.1 (#523014, `Validation-Installation-Error`
+on clean manifests), both closed as superseded; 2.9.2 (#524325) is open. A
 `URL-Validation-Error` from a GitHub 503 (1.11.1's #491015) clears with an empty commit on the PR's branch, which re-runs
 validation. The job posts the CLA agree when a PR reads `Needs-CLA`, which none
 since 1.4.12 has.
