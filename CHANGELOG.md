@@ -4,6 +4,13 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 Versions 1.5.0 to 1.11.1 print `server_error (HTTP 200)` for every address unless your plan includes the company and the abuse contact, which they expect in each answer. Update to 1.11.2 or later.
 
+## 2.9.3 - 2027-01-02
+
+### Fixes
+
+- Restrict Windows `--key-file` implicit owner `WRITE_DAC` with read-only `OWNER RIGHTS`, reject Samba Unix SIDs, and skip handle identity checks when the file system reports them unsupported ([`1c1d3b3`](https://github.com/internetdata/cli/commit/1c1d3b3b5ff6854e66c0397db721f3f5e8c203fe))
+- Narrow Samba Unix SID rejection on Windows `--key-file` to Unix Group (`S-1-22-2-*`), root and nobody so ordinary single Unix users on a NAS still reach account lookup ([`ea88086`](https://github.com/internetdata/cli/commit/ea88086200c0851f8e14538d22fcdeb00b4c7a7a))
+
 ## 2.9.2 - 2027-01-01
 
 ### Fixes

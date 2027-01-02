@@ -90,8 +90,8 @@ Binaries are published for 23 platform and architecture pairs on the [releases p
 
 ```bash
 # Linux amd64; for Windows use ".zip" instead of ".tar.gz"
-curl -LO https://github.com/internetdata/cli/releases/download/v2.9.2/internetdata_2.9.2_linux_amd64.tar.gz
-tar -xzf internetdata_2.9.2_linux_amd64.tar.gz
+curl -LO https://github.com/internetdata/cli/releases/download/v2.9.3/internetdata_2.9.3_linux_amd64.tar.gz
+tar -xzf internetdata_2.9.3_linux_amd64.tar.gz
 sudo mv internetdata /usr/local/bin/
 ```
 
