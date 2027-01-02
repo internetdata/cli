@@ -141,12 +141,21 @@ func TestCreatePrivateIsThisAccountsAlone(t *testing.T) {
 	if safe, err := checkSingleUserOwner(guest, ""); safe || err != nil {
 		t.Errorf("checkSingleUserOwner(remote Guest RID 501) = (%v, %v), want (false, nil)", safe, err)
 	}
-	unixNobody, err := windows.StringToSid("S-1-22-1-65534")
+	for _, sidStr := range []string{"S-1-22-1-65534", "S-1-22-1-0", "S-1-22-2-100"} {
+		sid, err := windows.StringToSid(sidStr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if safe, err := checkSingleUserOwner(sid, ""); safe || err != nil {
+			t.Errorf("checkSingleUserOwner(%s) = (%v, %v), want (false, nil)", sidStr, safe, err)
+		}
+	}
+	unixUser, err := windows.StringToSid("S-1-22-1-1000")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if safe, err := checkSingleUserOwner(unixNobody, ""); safe || err != nil {
-		t.Errorf("checkSingleUserOwner(Samba Unix nobody) = (%v, %v), want (false, nil)", safe, err)
+	if safe, err := checkSingleUserOwner(unixUser, ""); safe || err == nil {
+		t.Errorf("checkSingleUserOwner(S-1-22-1-1000) = (%v, %v), want (false, non-nil err)", safe, err)
 	}
 	unmapped, err := windows.StringToSid("S-1-5-21-1-2-3-999999")
 	if err != nil {

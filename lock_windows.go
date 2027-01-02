@@ -214,17 +214,29 @@ func isGuestSID(owner *windows.SID) bool {
 		owner.SubAuthority(uint32(n-1)) == guestUserRID
 }
 
-// isUnixSID reports whether owner is under the Samba Unix SID authority
-// (S-1-22-*, e.g. Unix User\nobody S-1-22-1-65534), which a NAS can assign for
-// guest or force-user mappings while still resolving it as SidTypeUser.
-func isUnixSID(owner *windows.SID) bool {
+// isSharedUnixSID reports whether owner is a Samba Unix SID (S-1-22-*) that
+// does not represent an ordinary single user: any non-user branch such as Unix
+// Group (S-1-22-2-*), root (S-1-22-1-0), or nobody (S-1-22-1-65534,
+// S-1-22-1-65535, S-1-22-1-4294967294), which a NAS can report as SidTypeUser.
+// Ordinary Unix user SIDs (such as S-1-22-1-1000) still go to LookupAccount; a
+// server-side force-user mapping to a regular account cannot be distinguished
+// from a personal NAS account by SID lookup alone.
+func isSharedUnixSID(owner *windows.SID) bool {
 	unixAuthority := windows.SidIdentifierAuthority{Value: [6]byte{0, 0, 0, 0, 0, 22}}
-	return owner.IdentifierAuthority() == unixAuthority
+	if owner.IdentifierAuthority() != unixAuthority {
+		return false
+	}
+	const unixUserSubAuthority = 1
+	if owner.SubAuthorityCount() != 2 || owner.SubAuthority(0) != unixUserSubAuthority {
+		return true
+	}
+	uid := owner.SubAuthority(1)
+	return uid == 0 || uid == 65534 || uid == 65535 || uid == 4294967294
 }
 
 // checkSingleUserOwner reports whether owner is known to be a single non-shared
 // user account (on server, or on the local machine when server is empty). Any
-// group, Guest account, unmapped Samba Unix SID, shared well-known SID, or
+// group, Guest account, shared Samba Unix SID, shared well-known SID, or
 // unresolvable SID returns false so OWNER RIGHTS is never left in place when
 // ownership cannot be verified. lookupErr is non-nil when LookupAccount failed.
 func checkSingleUserOwner(owner *windows.SID, server string) (safe bool, lookupErr error) {
@@ -236,7 +248,7 @@ func checkSingleUserOwner(owner *windows.SID, server string) (safe bool, lookupE
 		owner.IsWellKnown(windows.WinAuthenticatedUserSid) ||
 		owner.IsWellKnown(windows.WinAnonymousSid) ||
 		isGuestSID(owner) ||
-		isUnixSID(owner) {
+		isSharedUnixSID(owner) {
 		return false, nil
 	}
 	_, _, accType, err := owner.LookupAccount(server)
